@@ -132,7 +132,14 @@ class MainActivity : AppCompatActivity() {
             },
             onOpenSite = { site -> runOnUiThread { openSite(site) } },
             onPickImage = { req -> runOnUiThread { startXuanlunPick(req) } },
-            onRecognize = { req -> xuanlunRecognizeAsync(req) }
+            onRecognize = { req -> xuanlunRecognizeAsync(req) },
+            onLlmResult = { id, json ->
+                runOnUiThread {
+                    webView.evaluateJavascript(
+                        "window.__llmResult(" + org.json.JSONObject.quote(id) + "," + json + ")", null
+                    )
+                }
+            }
         ), "HRBridge")
 
         // 注册 KK 原生桥接 __js2java_proxy，处理 gps 定位插件和图片插件
@@ -324,10 +331,15 @@ JSON 格式：
                 val dataUrl = "data:image/jpeg;base64,$b64"
 
                 var lastError = ""
+                val started = System.currentTimeMillis()
                 for (c in candidates) {
                     val reasoning = c.optString("reasoning")
                     val attempts = if (reasoning.isNotEmpty()) listOf(reasoning, "") else listOf("")
                     for (r in attempts) {
+                        if (System.currentTimeMillis() - started > 180_000) {
+                            lastError = "总耗时超过 180 秒，已停止重试"
+                            break
+                        }
                         try {
                             val parsed = xlChatOnce(c, dataUrl, r)
                             out.put("ok", true).put("data", parsed).put("model", c.optString("model"))
@@ -336,8 +348,10 @@ JSON 格式：
                             lastError = "[" + c.optString("model") + "] " + (e.message ?: "识别失败")
                         }
                     }
+                    if (System.currentTimeMillis() - started > 180_000) break
                 }
-                out.put("ok", false).put("error", lastError)
+                out.put("ok", false).put("error", lastError +
+                    "\n请检查模型设置（当前/备选模型、Base URL、API Key）")
             } catch (t: Throwable) {
                 try {
                     out.put("ok", false).put("error", "识别异常：" + (t.message ?: t.javaClass.simpleName))
@@ -397,8 +411,8 @@ JSON 格式：
     private fun xlPostJson(url: String, body: String, apiKey: String): org.json.JSONObject {
         val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         conn.requestMethod = "POST"
-        conn.connectTimeout = 20000
-        conn.readTimeout = 150000
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
         conn.instanceFollowRedirects = true
         conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
         conn.setRequestProperty("Accept", "application/json")

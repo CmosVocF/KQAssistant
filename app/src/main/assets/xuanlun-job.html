@@ -83,7 +83,6 @@
   var activeSec = (isFinite(initSec) && initSec >= 0 && initSec < job.sections.length) ? initSec : 0;
 
   var thumbCache = {};
-  var recTimers = {};
   var lastPick = null;
 
   function num(v) { if (v === null || v === undefined || v === '') return null; var n = parseFloat(v); return isFinite(n) ? n : null; }
@@ -207,41 +206,96 @@
     if (err !== undefined && err !== null) ax.recError = err;
     XL.save(data);
   }
-  function armTimeout(secId, aid) {
-    if (recTimers[aid]) clearTimeout(recTimers[aid]);
-    recTimers[aid] = setTimeout(function () {
-      var sh = job.sheets[secId];
-      var ax = sh && sh.axles[aid];
-      if (ax && ax.recStatus === 'pending') {
-        ax.recStatus = 'fail';
-        ax.recError = '识别超时（模型长时间无返回）';
-        XL.save(data);
-        render();
-      }
-      delete recTimers[aid];
-    }, 210000);
+  var recQueue = [];
+  var recRunning = null;
+  var recPaused = false;
+  var recPausedMsg = '';
+
+  function findQueued(secId, aid) {
+    for (var i = 0; i < recQueue.length; i++) {
+      if (recQueue[i].secId === secId && recQueue[i].aid === aid) return i;
+    }
+    return -1;
   }
-  function startRecognize(secId, aid, imagePath) {
+  function enqueueRecognize(secId, aid, imagePath, front) {
     if (!(window.HRBridge && HRBridge.xuanlunRecognize)) {
       setRecStatus(secId, aid, 'fail', '当前版本未提供识别接口');
       render();
       return;
     }
-    setRecStatus(secId, aid, 'pending', '');
-    lastPick = { jobId: jobId, section: secId, axle: aid };
+    if (recRunning && recRunning.secId === secId && recRunning.aid === aid) return;
+    if (findQueued(secId, aid) >= 0) return;
+    var sh = job.sheets[secId];
+    var ax = sh && sh.axles && sh.axles[aid];
+    if (!ax) return;
+    if (recPaused) { recPaused = false; recPausedMsg = ''; }
+    ax.recStatus = 'queued'; ax.recError = '';
+    XL.save(data);
+    var task = { secId: secId, aid: aid, path: imagePath, timer: null };
+    if (front) recQueue.unshift(task); else recQueue.push(task);
     render();
+    renderTasks();
+    pumpQueue();
+  }
+  function pumpQueue() {
+    if (recRunning || recPaused || !recQueue.length) return;
+    var t = recQueue.shift();
+    recRunning = t;
+    t.timer = setTimeout(function () {
+      if (recRunning !== t) return;
+      failRunning('识别超时（模型 240 秒无返回）');
+    }, 240000);
+    var sh = job.sheets[t.secId];
+    var ax = sh && sh.axles && sh.axles[t.aid];
+    if (ax) { ax.recStatus = 'pending'; ax.recError = ''; XL.save(data); }
+    render();
+    renderTasks();
     try {
-      HRBridge.xuanlunRecognize(JSON.stringify({ jobId: jobId, section: secId, axle: aid, imagePath: imagePath }));
-      armTimeout(secId, aid);
+      HRBridge.xuanlunRecognize(JSON.stringify({
+        jobId: jobId, section: t.secId, axle: t.aid, imagePath: t.path
+      }));
     } catch (e) {
-      setRecStatus(secId, aid, 'fail', '识别调用失败：' + (e && e.message ? e.message : e));
-      render();
+      failRunning('识别调用失败：' + (e && e.message ? e.message : e));
     }
+  }
+  function clearRunning(t) {
+    if (t && t.timer) { clearTimeout(t.timer); t.timer = null; }
+  }
+  function failRunning(msg) {
+    var t = recRunning;
+    if (!t) return;
+    clearRunning(t);
+    recRunning = null;
+    setRecStatus(t.secId, t.aid, 'fail', msg);
+    recPaused = true;
+    recPausedMsg = msg;
+    render();
+    renderTasks();
   }
   function renderTasks() {
     var list = document.getElementById('taskList');
     if (!list) return;
     list.innerHTML = '';
+    if (recRunning || recQueue.length || recPaused) {
+      var bar = document.createElement('div');
+      bar.className = 'qbar' + (recPaused ? ' bad' : '');
+      var txt;
+      if (recPaused) {
+        txt = '队列已暂停：' + (recPausedMsg || '识别失败') + '（请检查模型设置后点「继续队列」或重试）';
+      } else if (recRunning) {
+        txt = '正在识别 ' + recRunning.aid + '；后面还有 ' + recQueue.length + ' 个等待';
+      } else {
+        txt = '等待处理 ' + recQueue.length + ' 个';
+      }
+      bar.textContent = txt;
+      if (recPaused) {
+        var bq = document.createElement('button');
+        bq.textContent = '继续队列';
+        bq.onclick = function () { recPaused = false; recPausedMsg = ''; pumpQueue(); renderTasks(); };
+        bar.appendChild(bq);
+      }
+      list.appendChild(bar);
+    }
     var any = false;
     job.sections.forEach(function (sec) {
       var sh = job.sheets[sec] || {};
@@ -259,7 +313,7 @@
         var act = document.createElement('div'); act.className = 'tact';
         if (ax.recStatus === 'fail' && ax.imagePath) {
           var b = document.createElement('button'); b.className = 'task-retry'; b.textContent = '重试';
-          b.onclick = function () { startRecognize(sec, aid, ax.imagePath); };
+          b.onclick = function () { enqueueRecognize(sec, aid, ax.imagePath, true); };
           act.appendChild(b);
         }
         head.appendChild(id); head.appendChild(st); head.appendChild(act);
@@ -420,13 +474,13 @@
       ax2.imagePath = obj.path;
       ax2.origPath = obj.origPath || '';
       ax2.confirmed = false;
-      ax2.recStatus = 'pending';
+      ax2.recStatus = 'queued';
       ax2.recError = '';
       XL.save(d2);
       data = d2; job = j2;
       lastPick = { jobId: j2.id, section: secId, axle: req.axle };
       render();
-      startRecognize(secId, req.axle, obj.path);
+      enqueueRecognize(secId, req.axle, obj.path);
     } catch (e) {
       alert('处理失败：' + (e && e.message ? e.message : e));
     }
@@ -439,32 +493,27 @@
   }
 
   window.__xuanlunRecognized = function (obj) {
-    if (lastPick && recTimers[lastPick.axle]) { clearTimeout(recTimers[lastPick.axle]); delete recTimers[lastPick.axle]; }
+    var t = recRunning;
+    var secId = (obj && obj.section) || (t && t.secId);
+    var aid = (obj && obj.axle) || (t && t.aid);
+    var jid = (obj && obj.jobId) || jobId;
     if (!obj || !obj.ok) {
       var errMsg = (obj && obj.error) || '未知错误';
       try {
-        var p0 = lastPick;
-        if (p0) {
-          var d0 = XL.load();
-          var j0 = XL.getJob(d0, p0.jobId);
-          if (j0) {
-            XL.ensureJob(j0);
-            var sh0 = j0.sheets[p0.section];
-            if (sh0) {
-              var ax0 = sh0.axles[p0.axle] || (sh0.axles[p0.axle] = { dir: 'A-B', data: null });
-              ax0.recStatus = 'fail';
-              ax0.recError = errMsg;
-              XL.save(d0);
-              data = d0; job = j0;
-              render();
-            }
-          }
+        setRecStatus(secId, aid, 'fail', errMsg);
+        if (t && t.secId === secId && t.aid === aid) {
+          clearRunning(t);
+          recRunning = null;
+          recPaused = true;
+          recPausedMsg = errMsg;
         }
+        render();
+        renderTasks();
       } catch (e0) { /* ignore */ }
       return;
     }
     try {
-      var p = lastPick || { jobId: obj.jobId, section: obj.section, axle: obj.axle };
+      var p = { jobId: jid, section: secId, axle: aid };
       var d2 = XL.load();
       var j2 = XL.getJob(d2, p.jobId);
       if (!j2) return;
@@ -487,8 +536,16 @@
       ax2.recError = '';
       ax2.confirmed = false;
       XL.save(d2);
-      data = d2; job = j2;
+      if (p.jobId === jobId) { data = d2; job = j2; }
+      if (t && t.secId === secId && t.aid === aid) {
+        clearRunning(t);
+        recRunning = null;
+        recPaused = false;
+        recPausedMsg = '';
+      }
       render();
+      renderTasks();
+      pumpQueue();
     } catch (e) {
       /* ignore */
     }

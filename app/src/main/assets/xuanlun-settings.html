@@ -39,6 +39,11 @@
   .form-row label { font-size: 12px; color: #666; }
   .form-row input { border: 1px solid #d0d7de; border-radius: 8px; padding: 9px 10px; font-size: 14px; }
   .empty { font-size: 12px; color: #8b949e; padding: 6px 2px; }
+  .models .more { align-self: flex-start; margin-top: 2px; padding: 5px 10px; font-size: 12px; border: 1px dashed #c6ccd4; border-radius: 8px; background: #fff; color: #3a56d4; cursor: pointer; }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: xlspin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  .flash { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); z-index: 200; background: #1a7f37; color: #fff; font-size: 12.5px; padding: 8px 14px; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.18); max-width: 90%; }
+  .flash.bad { background: #c0392b; }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
@@ -47,6 +52,8 @@
     <div class="title">模型设置</div>
     <div style="width:36px"></div>
   </div>
+
+  <div id="flash" class="flash hidden"></div>
 
   <main>
     <div class="card">
@@ -92,6 +99,19 @@
 (function () {
   'use strict';
   var cfg = XL.loadModels();
+  var expanded = (function () {
+    try { return JSON.parse(localStorage.getItem('xuanlun_prov_expanded') || '{}') || {}; }
+    catch (e) { return {}; }
+  })();
+  var flashTimer = null;
+  function showFlash(msg, bad) {
+    var el = document.getElementById('flash');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'flash' + (bad ? ' bad' : '');
+    if (flashTimer) clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { el.className = 'flash hidden'; }, 2600);
+  }
 
   function ctxOf(m) {
     return m.context_length || m.max_context_length || m.contextWindow ||
@@ -113,7 +133,12 @@
       meta.textContent = XL.normBase(p.baseUrl) + '  ·  Key: ' + (p.apiKey ? '已配置' : '未配置');
       var acts = document.createElement('div'); acts.className = 'pacts';
       var bFetch = document.createElement('button'); bFetch.textContent = '刷新模型';
-      bFetch.onclick = function () { fetchModels(p, el); };
+      bFetch.onclick = function () {
+        if (bFetch.disabled) return;
+        bFetch.disabled = true;
+        bFetch.innerHTML = '<span class="spinner"></span>刷新中…';
+        fetchModels(p, el, bFetch);
+      };
       var bDel = document.createElement('button'); bDel.className = 'del'; bDel.textContent = '删除';
       bDel.onclick = function () { removeProvider(p.id); };
       acts.appendChild(bFetch); acts.appendChild(bDel);
@@ -121,22 +146,37 @@
       el.appendChild(head);
 
       var list = document.createElement('div'); list.className = 'models';
-      (p.models || []).forEach(function (m) {
-        var row = document.createElement('div'); row.className = 'mrow';
-        var mid = document.createElement('div'); mid.className = 'mid'; mid.textContent = m.id;
-        var ctx = ctxOf(m);
-        var mctx = document.createElement('div'); mctx.className = 'mctx'; mctx.textContent = ctx ? ('ctx ' + ctx) : '';
-        var inLib = cfg.library.some(function (l) { return l.providerId === p.id && l.modelId === m.id; });
-        var btn = document.createElement('button'); btn.className = 'add' + (inLib ? ' done' : '');
-        btn.textContent = inLib ? '已添加' : '＋ 添加';
-        if (!inLib) btn.onclick = function () { addToLibrary(p, m); };
-        row.appendChild(mid); row.appendChild(mctx); row.appendChild(btn);
-        list.appendChild(row);
-      });
-      if (!p.models || !p.models.length) {
+      var allModels = p.models || [];
+      if (!allModels.length) {
         var e = document.createElement('div'); e.className = 'empty';
         e.textContent = '尚未获取模型，点「刷新模型」拉取。';
         list.appendChild(e);
+      } else {
+        var isExp = !!expanded[p.id];
+        var shown = isExp ? allModels : allModels.slice(0, 5);
+        shown.forEach(function (m) {
+          var row = document.createElement('div'); row.className = 'mrow';
+          var mid = document.createElement('div'); mid.className = 'mid'; mid.textContent = m.id;
+          var ctx = ctxOf(m);
+          var mctx = document.createElement('div'); mctx.className = 'mctx'; mctx.textContent = ctx ? ('ctx ' + ctx) : '';
+          var inLib = cfg.library.some(function (l) { return l.providerId === p.id && l.modelId === m.id; });
+          var btn = document.createElement('button'); btn.className = 'add' + (inLib ? ' done' : '');
+          btn.textContent = inLib ? '已添加' : '＋ 添加';
+          if (!inLib) btn.onclick = function () { addToLibrary(p, m); };
+          row.appendChild(mid); row.appendChild(mctx); row.appendChild(btn);
+          list.appendChild(row);
+        });
+        if (allModels.length > 5) {
+          var more = document.createElement('button');
+          more.className = 'more';
+          more.textContent = isExp ? '收起（只显示前 5 个）' : ('展开全部（共 ' + allModels.length + ' 个）');
+          more.onclick = function () {
+            expanded[p.id] = !expanded[p.id];
+            try { localStorage.setItem('xuanlun_prov_expanded', JSON.stringify(expanded)); } catch (e2) { /* ignore */ }
+            render();
+          };
+          list.appendChild(more);
+        }
       }
       el.appendChild(list);
       box.appendChild(el);
@@ -166,7 +206,7 @@
       card.appendChild(head);
 
       var st = document.createElement('div'); st.className = 'status';
-      bTest.onclick = function () { testModel(l, p, st); };
+      bTest.onclick = function () { if (bTest.disabled) return; testModel(l, p, st, bTest); };
 
       var cfgRow = document.createElement('div'); cfgRow.className = 'lcfg';
       var labCtx = document.createElement('label'); labCtx.textContent = '上下文长度';
@@ -192,45 +232,68 @@
     });
   }
 
-  function fetchModels(p, el) {
+  function llmReq(url, method, body, key) {
+    if (window.HRBridge && HRBridge.llmRequestAsync) return XL.llmRequestAsync(url, method, body, key);
+    return Promise.resolve(JSON.parse(HRBridge.llmRequest(url, method, body, key)));
+  }
+
+  function fetchModels(p, el, btn) {
     var base = XL.normBase(p.baseUrl);
-    var st = document.createElement('div'); st.className = 'status'; st.textContent = '正在获取模型…';
+    var st = document.createElement('div'); st.className = 'status';
+    st.innerHTML = '<span class="spinner"></span>正在获取模型…';
     if (el) el.appendChild(st);
-    var raw = HRBridge && HRBridge.llmRequest
-      ? HRBridge.llmRequest(base + '/models', 'GET', '', p.apiKey)
-      : Promise.resolve(JSON.stringify({ ok: false, status: 0, text: '无原生桥' }));
-    Promise.resolve(raw).then(function (res) {
-      var r = typeof res === 'string' ? JSON.parse(res) : res;
-      if (!r.ok) { st.className = 'status bad'; st.textContent = '获取失败：HTTP ' + r.status + '\n' + String(r.text || '').slice(0, 300); return; }
-      var j; try { j = JSON.parse(r.text); } catch (e) { st.className = 'status bad'; st.textContent = '返回非 JSON'; return; }
+    function restore() { if (btn) { btn.disabled = false; btn.innerHTML = '刷新模型'; } }
+    var timer = setTimeout(function () {
+      st.className = 'status bad';
+      st.textContent = '获取超时（60 秒），请检查网络或 Base URL';
+      restore();
+    }, 60000);
+    llmReq(base + '/models', 'GET', '', p.apiKey).then(function (r) {
+      clearTimeout(timer);
+      if (!r || !r.ok) {
+        st.className = 'status bad';
+        st.textContent = '获取失败：HTTP ' + (r && r.status) + '\n' + String((r && r.text) || '').slice(0, 300);
+        restore();
+        return;
+      }
+      var j; try { j = JSON.parse(r.text); } catch (e) { st.className = 'status bad'; st.textContent = '返回非 JSON'; restore(); return; }
       var arr = (j && j.data) || (j && j.models) || [];
-      if (!arr.length) { st.className = 'status bad'; st.textContent = '接口未返回模型列表'; return; }
+      if (!arr.length) { st.className = 'status bad'; st.textContent = '接口未返回模型列表'; restore(); return; }
       p.models = arr.map(function (m) { return { id: m.id || m.name || m.model, ctx: ctxOf(m) }; }).filter(function (m) { return m.id; });
       save();
+      restore();
+      showFlash((p.name || '服务商') + ' 已刷新：共 ' + p.models.length + ' 个模型');
       render();
     }).catch(function (e) {
+      clearTimeout(timer);
       st.className = 'status bad';
       st.textContent = '请求异常：' + (e && e.message ? e.message : e);
+      restore();
     });
   }
 
   // 测试单个可用模型（用该模型的 provider + 模型名）
-  function testModel(l, p, st) {
+  function testModel(l, p, st, btn) {
     if (!p) { st.className = 'status bad'; st.textContent = '该模型对应的服务商已被删除'; return; }
     var base = XL.normBase(p.baseUrl);
-    st.className = 'status'; st.textContent = '测试中…';
+    st.className = 'status';
+    st.innerHTML = '<span class="spinner"></span>测试中…（最长 60 秒）';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>测试中'; }
+    function restore() { if (btn) { btn.disabled = false; btn.textContent = '测试'; } }
+    var timer = setTimeout(function () {
+      st.className = 'status bad';
+      st.textContent = '测试超时（60 秒无响应），请检查 Base URL / Key / 模型名';
+      restore();
+    }, 60000);
     var body = {
       model: l.modelId,
       messages: [{ role: 'user', content: '请只回复两个字：OK' }],
       max_tokens: 256
     };
-    var raw = HRBridge && HRBridge.llmRequest
-      ? HRBridge.llmRequest(base + '/chat/completions', 'POST', JSON.stringify(body), p.apiKey)
-      : Promise.resolve(JSON.stringify({ ok: false, status: 0, text: '无原生桥' }));
-    Promise.resolve(raw).then(function (res) {
-      var r = typeof res === 'string' ? JSON.parse(res) : res;
-      if (!r.ok) { st.className = 'status bad'; st.textContent = '测试失败：HTTP ' + r.status + '\n' + String(r.text || '').slice(0, 400); return; }
-      var j; try { j = JSON.parse(r.text); } catch (e) { st.className = 'status bad'; st.textContent = '返回非 JSON：' + String(r.text || '').slice(0, 200); return; }
+    llmReq(base + '/chat/completions', 'POST', JSON.stringify(body), p.apiKey).then(function (r) {
+      clearTimeout(timer);
+      if (!r || !r.ok) { st.className = 'status bad'; st.textContent = '测试失败：HTTP ' + (r && r.status) + '\n' + String((r && r.text) || '').slice(0, 400); restore(); return; }
+      var j; try { j = JSON.parse(r.text); } catch (e) { st.className = 'status bad'; st.textContent = '返回非 JSON：' + String(r.text || '').slice(0, 200); restore(); return; }
       var msg = j && j.choices && j.choices[0] && j.choices[0].message;
       var content = msg ? (msg.content || msg.reasoning_content || '') : '';
       var fin = j && j.choices && j.choices[0] && j.choices[0].finish_reason;
@@ -241,9 +304,12 @@
         st.className = 'status bad';
         st.textContent = '测试失败：HTTP 200 但返回为空（finish_reason=' + fin + '）\n' + String(r.text || '').slice(0, 400);
       }
+      restore();
     }).catch(function (e) {
+      clearTimeout(timer);
       st.className = 'status bad';
       st.textContent = '请求异常：' + (e && e.message ? e.message : e);
+      restore();
     });
   }
 

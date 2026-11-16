@@ -40,6 +40,26 @@
     }
   };
 
+  var DEMO_MODELS = [
+    'Qwen3.8-Flash-Next', 'Qwen3.8-27B', 'MiMo-V2.6-Flash', 'DeepSeek-V4.1-Flash',
+    'Gemma-4-27B', 'Llama-4-Scout', 'Mistral-Large', 'Phi-5'
+  ];
+  try {
+    if (!localStorage.getItem(K2)) {
+      var demoCfg = {
+        providers: [{
+          id: 'p_demo', name: 'AMD', baseUrl: 'https://developer.amd.com.cn/radeon/api/v1',
+          apiKey: 'sk-demo', models: []
+        }],
+        library: [], current: null, fallback: null, imgMax: '2600'
+      };
+      for (var di = 0; di < DEMO_MODELS.length; di++) {
+        demoCfg.providers[0].models.push({ id: DEMO_MODELS[di], ctx: 262144 });
+      }
+      localStorage.setItem(K2, JSON.stringify(demoCfg));
+    }
+  } catch (e) { /* ignore */ }
+
   window.HRBridge = {
     getXuanlunData: function () { return localStorage.getItem(K1); },
     setXuanlunData: function (s) { try { localStorage.setItem(K1, s); } catch (e) {} },
@@ -52,13 +72,8 @@
     toast: function (m) { alert(m); },
     llmRequest: function (url, method, body, apiKey) {
       if ((method || 'GET').toUpperCase() === 'GET') {
-        return JSON.stringify({
-          ok: true, status: 200,
-          text: JSON.stringify({ data: [
-            { id: 'mock-vl-1', context_length: 32768 },
-            { id: 'mock-vl-2', context_length: 131072 }
-          ] })
-        });
+        var arr = DEMO_MODELS.map(function (id) { return { id: id, context_length: 262144 }; });
+        return JSON.stringify({ ok: true, status: 200, text: JSON.stringify({ data: arr }) });
       }
       return JSON.stringify({ ok: true, status: 200, text: JSON.stringify({ choices: [{ message: { content: 'OK' } }] }) });
     },

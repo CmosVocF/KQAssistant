@@ -107,10 +107,30 @@
     return { lib: lib, provider: p };
   }
 
+  var llmSeq = 0;
+  var llmCbs = {};
+  window.__llmResult = function (id, json) {
+    var f = llmCbs[id];
+    if (!f) return;
+    delete llmCbs[id];
+    try { f(typeof json === 'string' ? JSON.parse(json) : json); }
+    catch (e) { f({ ok: false, status: 0, text: String(e) }); }
+  };
+  function llmRequestAsync(url, method, body, key) {
+    return new Promise(function (resolve, reject) {
+      if (!(window.HRBridge && HRBridge.llmRequestAsync)) { reject(new Error('当前版本不支持异步请求')); return; }
+      var id = 'r' + (++llmSeq) + '_' + Date.now();
+      llmCbs[id] = resolve;
+      try { HRBridge.llmRequestAsync(url, method || 'GET', body || '', key || '', id); }
+      catch (e) { delete llmCbs[id]; reject(e); }
+    });
+  }
+
   global.XL = {
     load: load, save: save, pad2: pad2, sectionsFor: sectionsFor,
     ensureJob: ensureJob, getJob: getJob, progress: progress, goBack: goBack,
     loadModels: loadModels, saveModels: saveModels, normBase: normBase,
-    findProvider: findProvider, findLib: findLib, currentModel: currentModel, fallbackModel: fallbackModel
+    findProvider: findProvider, findLib: findLib, currentModel: currentModel, fallbackModel: fallbackModel,
+    llmRequestAsync: llmRequestAsync
   };
 })(window);

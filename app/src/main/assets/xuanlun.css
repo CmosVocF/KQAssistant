@@ -117,6 +117,9 @@ main { padding: 12px; }
 .trow .tact { margin-left: auto; }
 .trow .terr { font-size: 11.5px; color: #c0392b; margin-top: 3px; word-break: break-all; line-height: 1.5; }
 .task-empty { font-size: 12px; color: #8b949e; padding: 8px 2px; }
+.qbar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #2f45b5; background: #eef1ff; border-radius: 8px; padding: 7px 9px; margin-bottom: 6px; line-height: 1.4; }
+.qbar.bad { color: #c0392b; background: #fdecec; }
+.qbar button { margin-left: auto; font-size: 12px; padding: 4px 9px; border-radius: 7px; border: 1px solid #4A6CF7; background: #fff; color: #3a56d4; }
 .task-retry {
   padding: 4px 10px; font-size: 12px; border-radius: 6px;
   border: 1px solid #4A6CF7; background: #eef1ff; color: #3a56d4; font-weight: 600; cursor: pointer;

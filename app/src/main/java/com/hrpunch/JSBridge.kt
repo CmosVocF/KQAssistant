@@ -12,7 +12,8 @@ class JSBridge(
     private val onUaChanged: ((String) -> Unit)? = null,
     private val onOpenSite: ((String) -> Unit)? = null,
     private val onPickImage: ((String) -> Unit)? = null,
-    private val onRecognize: ((String) -> Unit)? = null
+    private val onRecognize: ((String) -> Unit)? = null,
+    private val onLlmResult: ((String, String) -> Unit)? = null
 ) {
 
     private val prefs: SharedPreferences =
@@ -104,11 +105,24 @@ class JSBridge(
      */
     @JavascriptInterface
     fun llmRequest(url: String, method: String, body: String, apiKey: String): String {
+        return llmRequestInternal(url, method, body, apiKey)
+    }
+
+    /** 异步版本：结果通过 window.__llmResult(callbackId, json) 回调，避免阻塞网页。 */
+    @JavascriptInterface
+    fun llmRequestAsync(url: String, method: String, body: String, apiKey: String, callbackId: String) {
+        Thread {
+            val res = llmRequestInternal(url, method, body, apiKey)
+            onLlmResult?.invoke(callbackId, res)
+        }.start()
+    }
+
+    private fun llmRequestInternal(url: String, method: String, body: String, apiKey: String): String {
         return try {
             val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
             conn.requestMethod = if (method.isBlank()) "GET" else method.uppercase()
-            conn.connectTimeout = 20000
-            conn.readTimeout = 120000
+            conn.connectTimeout = 15000
+            conn.readTimeout = 60000
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("Accept", "application/json")
             if (!apiKey.isNullOrBlank()) conn.setRequestProperty("Authorization", "Bearer " + apiKey.trim())
