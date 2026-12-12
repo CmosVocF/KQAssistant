@@ -263,6 +263,102 @@ object ShareExport {
         return null
     }
 
+    // ---------- 图片分享：走 MediaStore.Images（部分聊天软件只认媒体库 URI） ----------
+
+    /**
+     * 分享一张照片。优先把照片登记进系统媒体库（Pictures/WatermarkCamera），
+     * 返回 content://media/external/images/...；失败回退 FileProvider。
+     * 背景：公司私有聊天软件收到 FileProvider 图片 URI 会直接闪退，QQ/微信正常。
+     */
+    @SuppressLint("InlinedApi", "MissingPermission")
+    fun shareFromImages(
+        activity: Activity, file: File, displayName: String, mime: String, failReason: StringBuilder? = null
+    ): Uri? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+            copyViaMediaStoreImages(activity, file, displayName, mime)
+        else
+            copyViaPublicPictures(activity, file, displayName, mime, failReason)
+    }
+
+    private fun copyViaMediaStoreImages(activity: Activity, file: File, displayName: String, mime: String): Uri? {
+        val cr = activity.contentResolver
+        var uri: Uri? = null
+        try {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/WatermarkCamera")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            if (uri == null) {
+                Log.w(TAG, "MediaStore.Images insert 返回 null，回退 FileProvider")
+                return null
+            }
+            val os = cr.openOutputStream(uri)
+            if (os == null) {
+                cr.delete(uri, null, null)
+                return null
+            }
+            try {
+                copyStream(FileInputStream(file), os)
+                os.flush()
+            } finally {
+                try { os.close() } catch (ignored: Throwable) { }
+            }
+            val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            cr.update(uri, done, null, null)
+            Log.i(TAG, "图片已登记媒体库 uri=$uri name=$displayName size=${file.length()}")
+            return uri
+        } catch (t: Throwable) {
+            Log.w(TAG, "图片写入媒体库失败，回退 FileProvider", t)
+            try { if (uri != null) cr.delete(uri, null, null) } catch (ignored: Throwable) { }
+            return null
+        }
+    }
+
+    @SuppressLint("MissingPermission", "Recycle")
+    private fun copyViaPublicPictures(
+        activity: Activity, file: File, displayName: String, mime: String, failReason: StringBuilder?
+    ): Uri? {
+        val cr = activity.contentResolver
+        try {
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                "WatermarkCamera"
+            ).apply { mkdirs() }
+            var target = File(dir, displayName)
+            if (target.exists()) {
+                val dot = displayName.lastIndexOf('.')
+                val base = if (dot > 0) displayName.substring(0, dot) else displayName
+                val ext = if (dot > 0) displayName.substring(dot) else ""
+                var n = 1
+                while (target.exists()) { target = File(dir, "$base ($n)$ext"); n++ }
+            }
+            FileOutputStream(target).use { out -> copyStream(FileInputStream(file), out) }
+            val nowSec = System.currentTimeMillis() / 1000
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DATA, target.absolutePath)
+                put(MediaStore.MediaColumns.TITLE, target.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.SIZE, target.length())
+                put(MediaStore.MediaColumns.DATE_ADDED, nowSec)
+                put(MediaStore.MediaColumns.DATE_MODIFIED, nowSec)
+            }
+            try {
+                val inserted = cr.insert(MediaStore.Files.getContentUri("external"), values)
+                if (inserted != null) return inserted
+            } catch (t: Throwable) {
+                setReason(failReason, "insert ${t.javaClass.simpleName}:${t.message}")
+            }
+            return queryIdByDataPath(cr, target.absolutePath)
+        } catch (t: Throwable) {
+            setReason(failReason, "写图片目录 ${t.javaClass.simpleName}:${t.message}")
+            Log.w(TAG, "图片写入公共 Pictures 失败，回退 FileProvider", t)
+            return null
+        }
+    }
+
     private fun copyStream(input: FileInputStream, out: java.io.OutputStream) {
         input.use {
             val buf = ByteArray(8192)

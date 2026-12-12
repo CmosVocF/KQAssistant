@@ -371,12 +371,21 @@ class JobDetailActivity : AppCompatActivity() {
         }
     }
 
-    /** 分享归档照片（系统分享面板） */
+    /** 分享归档照片（优先媒体库 URI，避免部分聊天软件解析 FileProvider 图片时闪退） */
     private fun shareSlotPhoto(index: Int, slot: Int) {
         val path = slotPhotoPath(index, slot)
         if (path == null) { Toast.makeText(this, "照片文件不存在", Toast.LENGTH_SHORT).show(); return }
         try {
-            val uri = FileProvider.getUriForFile(this, packageName + WatermarkCamera.FILEPROVIDER_SUFFIX, File(path))
+            val f = File(path)
+            val reason = StringBuilder()
+            val mediaUri = ShareExport.shareFromImages(this, f, f.name, "image/jpeg", reason)
+            val uri = mediaUri ?: FileProvider.getUriForFile(
+                this, packageName + WatermarkCamera.FILEPROVIDER_SUFFIX, f
+            )
+            if (mediaUri == null) {
+                Log.w(TAG, "图片媒体库通道失败：${ShareExport.reasonText(reason)}")
+                Toast.makeText(this, "使用文件通道分享，若对方闪退请重试", Toast.LENGTH_SHORT).show()
+            }
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "image/*"
                 putExtra(Intent.EXTRA_STREAM, uri)

@@ -539,7 +539,11 @@ class JSBridge(
                 for (i in 0 until arr.length()) valid.add(arr.optString(i))
             } catch (e: Exception) { /* ignore */ }
             var freed = 0L
-            // 安全保护：作业列表为空（可能 WebView 数据被清）时不删照片目录，避免误删全部
+            val everHadJobs = prefs.getBoolean("xuanlun_ever_had_jobs", false)
+            var warning = ""
+            // 安全保护：
+            // - 全新安装（从未有过作业）：没有照片可清，只清缓存/导出；
+            // - 曾有过作业但当前列表为空：极可能是 WebView 数据丢失，跳过照片目录，避免误删。
             if (valid.isNotEmpty()) {
                 val base = java.io.File(context.filesDir, "xuanlun")
                 base.listFiles()?.forEach { f ->
@@ -548,6 +552,8 @@ class JSBridge(
                         if (!f.deleteRecursively()) { /* ignore */ }
                     }
                 }
+            } else if (everHadJobs) {
+                warning = "检测到历史作业但当前作业列表为空，已跳过照片清理（防止数据丢失时误删）"
             }
             val export = java.io.File(context.cacheDir, "xuanlun_export")
             export.listFiles()?.forEach { f ->
@@ -564,7 +570,7 @@ class JSBridge(
                 }
             }
             JSONObject().put("ok", true).put("freed", freed)
-                .put("warning", if (valid.isEmpty()) "作业列表为空，已跳过照片目录清理" else "")
+                .put("warning", warning)
                 .toString()
         } catch (e: Exception) {
             JSONObject().put("ok", false).put("error", e.message ?: "").toString()

@@ -668,6 +668,8 @@ JSON 格式：
             dir.mkdirs()
             val orig = java.io.File(dir, "${axle}_orig.jpg")
             java.io.FileOutputStream(orig).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            // 记录“曾经有过作业”，用于清理时区分「全新安装」和「作业数据丢失」
+            prefs.edit().putBoolean("xuanlun_ever_had_jobs", true).apply()
             bmp.recycle()
             val out = java.io.File(dir, "$axle.jpg")
             // 进入透视校正页（拖动四角确认）
