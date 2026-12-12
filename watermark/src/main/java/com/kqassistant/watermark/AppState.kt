@@ -158,6 +158,9 @@ object AppState {
     @Volatile
     var requireLocation: Boolean = true
 
+    @Volatile
+    private var templateFromIntent: Boolean = false
+
     /** editable=false 时（后续阶段）隐藏编辑入口，参数锁死 */
     fun isEditable(): Boolean = editable
 
@@ -169,10 +172,13 @@ object AppState {
         val prefs = context.getSharedPreferences(WatermarkCamera.PREFS_NAME, Context.MODE_PRIVATE)
         locLevel = LocationProvider.level(context)
 
-        val template = listOfNotNull(
-            intent?.getStringExtra(WatermarkCamera.EXTRA_TEMPLATE),
-            prefs.getString(WatermarkCamera.PREF_TEMPLATE, null)
-        ).firstOrNull()?.takeIf { WatermarkTemplates.isKnown(it) }
+        val intentTemplate = intent?.getStringExtra(WatermarkCamera.EXTRA_TEMPLATE)
+            ?.takeIf { WatermarkTemplates.isKnown(it) }
+        // 调起方显式指定模板时，本次会话固定用该模板；onResume 不能被“上次记住的模板”覆盖
+        templateFromIntent = intentTemplate != null
+        val template = intentTemplate
+            ?: prefs.getString(WatermarkCamera.PREF_TEMPLATE, null)
+                ?.takeIf { WatermarkTemplates.isKnown(it) }
             ?: WatermarkTemplates.ID_PROJECT
 
         val title = intent?.stringOr(WatermarkCamera.EXTRA_TITLE)
@@ -260,8 +266,12 @@ object AppState {
      */
     fun reloadPrefs(context: Context) {
         val prefs = context.getSharedPreferences(WatermarkCamera.PREFS_NAME, Context.MODE_PRIVATE)
-        val template = prefs.getString(WatermarkCamera.PREF_TEMPLATE, null)
-            ?.takeIf { WatermarkTemplates.isKnown(it) } ?: model.templateId
+        val template = if (templateFromIntent) {
+            model.templateId
+        } else {
+            prefs.getString(WatermarkCamera.PREF_TEMPLATE, null)
+                ?.takeIf { WatermarkTemplates.isKnown(it) } ?: model.templateId
+        }
         val showWeek = prefs.getBoolean(WatermarkCamera.PREF_SHOW_WEEK, true)
         val show24h = prefs.getBoolean(WatermarkCamera.PREF_TIME_FORMAT_24H, true)
         val locOn = prefs.getBoolean(WatermarkCamera.PREF_REQUIRE_LOCATION, true)
@@ -647,6 +657,8 @@ object AppState {
     fun setTemplate(context: Context, templateId: String) {
         if (!WatermarkTemplates.isKnown(templateId)) return
         setTemplate(templateId)
+        // 用户在取景页里主动换过模板，后续 onResume 以最新选择/设置为准
+        templateFromIntent = false
         context.getSharedPreferences(WatermarkCamera.PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString(WatermarkCamera.PREF_TEMPLATE, templateId)
             .putString(WatermarkCamera.PREF_LAST_TEMPLATE, templateId)

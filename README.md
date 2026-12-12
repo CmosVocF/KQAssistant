@@ -196,7 +196,7 @@ Android/data/com.kqassistant/files/
 
 ## 版本与测试包
 
-- 当前版本：`1.5.2-beta-15`（包名 `com.kqassistant`；存储统一到外部应用私有目录 `xuanlun/` 与 `works/`；配置改名 `kqassistant_config`）。
+- 当前版本：`1.5.2-beta-16`（包名 `com.kqassistant`；存储统一到外部 `xuanlun/`、`works/`；水印模板按入口固定，不被上次设置覆盖）。
 - **包名**：`applicationId` / `namespace` / 代码包统一为 `com.kqassistant`；旧包数据不共享，需卸载重装。
 - **调试期版本规则**：反复修复/调试新功能时**不要递增 `versionCode`**，只用 `1.5.2-beta-1`、`beta-2`、`beta-3`… 区分调试包；等用户确认没有 bug、并明确要求后，才提升正式版本号（`versionCode` +1、去掉 `-beta-N`）。
 - 测试构建：`1.4.0-test001`、`test002` … 递增，`versionCode` 每次 +1；
