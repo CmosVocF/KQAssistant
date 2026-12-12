@@ -11,8 +11,8 @@ android {
         applicationId = "com.hrpunch"
         minSdk = 24
         targetSdk = 34
-        versionCode = 44
-        versionName = "1.5.1-beta"
+        versionCode = 45
+        versionName = "1.5.2-beta"
     }
 
     signingConfigs {

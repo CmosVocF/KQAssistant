@@ -92,6 +92,11 @@
       </div>
       <div class="hint">部分模型服务端会再压缩图片；若调大后仍不准，建议换更强的视觉模型，或改用"数值区域二次裁切"识别。</div>
     </div>
+    <div class="card hidden" id="hiddenCard">
+      <h3>隐藏功能（人力资源 / 员工培训）</h3>
+      <div class="hint" id="hiddenState">当前：已开启</div>
+      <button class="ghost" id="btnHiddenOff" style="width:100%;margin-top:8px">关闭隐藏功能（清除 csdt 授权）</button>
+    </div>
   </main>
 
 <script src="xuanlun-common.js"></script>
@@ -396,8 +401,27 @@
       document.getElementById('pfBase').value = '';
       document.getElementById('pfKey').value = '';
       if (window.HRBridge && HRBridge.refreshHidden) HRBridge.refreshHidden();
+      refreshHiddenState();
     }
   };
+
+  function refreshHiddenState() {
+    var on = false;
+    try { on = !!(window.HRBridge && HRBridge.isHiddenEnabled && HRBridge.isHiddenEnabled()); } catch (e) { /* ignore */ }
+    var card = document.getElementById('hiddenCard');
+    if (card) card.style.display = on ? '' : 'none';
+    var el = document.getElementById('hiddenState');
+    if (el) el.textContent = '当前：已开启（启动时会向 kq_config 校验；断网时保持上次状态）';
+  }
+
+  document.getElementById('btnHiddenOff').onclick = function () {
+    if (!confirm('关闭隐藏功能？\n将清除 csdt 授权，启动页不再显示人力资源 / 员工培训。')) return;
+    try { if (window.HRBridge && HRBridge.clearHidden) HRBridge.clearHidden(); } catch (e) { /* ignore */ }
+    var card = document.getElementById('hiddenCard');
+    if (card) card.style.display = 'none';
+    showFlash('已关闭隐藏功能');
+  };
+  refreshHiddenState();
 
   render();
 })();

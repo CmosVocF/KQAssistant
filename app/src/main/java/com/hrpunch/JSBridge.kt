@@ -373,14 +373,17 @@ class JSBridge(
     @JavascriptInterface
     fun isHiddenEnabled(): Boolean = prefs.getBoolean("hidden_enabled", false)
 
-    /** 启动/回到引导页时调用：只有已激活过才去校验远端配置；失败即关闭。 */
+    /** 启动/回到引导页时调用：只有已激活过才去校验远端配置。
+     *  网络失败/超时（拿不到结果）保持原状态，不误关；只有明确 enabled=false 或 404 才关闭。 */
     @JavascriptInterface
     fun refreshHidden() {
         if (!prefs.getBoolean("hidden_enabled", false)) return
         Thread {
-            val on = checkHiddenConfig()
-            prefs.edit().putBoolean("hidden_enabled", on).apply()
-            onHiddenResult?.invoke(on)
+            val r = checkHiddenConfig()
+            if (r != null) {
+                prefs.edit().putBoolean("hidden_enabled", r).apply()
+                onHiddenResult?.invoke(r)
+            }
         }.start()
     }
 
@@ -388,17 +391,29 @@ class JSBridge(
     @JavascriptInterface
     fun activateHidden() {
         Thread {
-            val on = checkHiddenConfig()
+            val on = checkHiddenConfig() == true
             if (on) prefs.edit().putBoolean("hidden_enabled", true).apply()
             onActivateHidden?.invoke(on, if (on) "校验通过，隐藏功能已开启" else "校验失败：配置未开启或无法访问")
         }.start()
     }
 
-    private fun checkHiddenConfig(): Boolean {
+    /** 设置页「关闭隐藏功能」：清除本地授权，恢复未添加 csdt 的状态。 */
+    @JavascriptInterface
+    fun clearHidden(): Boolean {
+        prefs.edit().putBoolean("hidden_enabled", false).apply()
+        return true
+    }
+
+    /**
+     * true = 明确开启；false = 明确关闭（enabled=false 或配置不存在）；
+     * null = 网络失败/超时，无法判断（调用方应保持原状态）。
+     */
+    private fun checkHiddenConfig(): Boolean? {
         val urls = listOf(
             "https://gitee.com/cmosvocf/kq_config/raw/master/config.json",
             "https://gitee.com/cmosvocf/kq_config/raw/main/config.json"
         )
+        var sawExplicitMissing = false
         for (u in urls) {
             try {
                 val conn = java.net.URL(u).openConnection() as java.net.HttpURLConnection
@@ -408,6 +423,7 @@ class JSBridge(
                 conn.instanceFollowRedirects = true
                 conn.setRequestProperty("User-Agent", "KQAssistant")
                 val code = conn.responseCode
+                if (code == 404) { sawExplicitMissing = true; conn.disconnect(); continue }
                 if (code !in 200..299) { conn.disconnect(); continue }
                 val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 conn.disconnect()
@@ -419,10 +435,10 @@ class JSBridge(
                     t.contains("\"enabled\"") && t.contains("true")
                 }
             } catch (e: Exception) {
-                /* try next url */
+                /* 网络异常：继续试下一个地址，最终返回 null */
             }
         }
-        return false
+        return if (sawExplicitMissing) false else null
     }
 
     // ==================== 镟轮数据：删除作业 / 清理无用数据 ====================
