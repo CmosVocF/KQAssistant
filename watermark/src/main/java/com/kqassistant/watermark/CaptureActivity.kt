@@ -364,7 +364,10 @@ class CaptureActivity : AppCompatActivity() {
         if (!burstMode) return false
         val prefs = getSharedPreferences(WatermarkCamera.PREFS_NAME, Context.MODE_PRIVATE)
         if (prefs.getBoolean(WatermarkCamera.PREF_FIRST_LAUNCH_DONE, false)) return false
-        AppState.setTemplate(this, WatermarkTemplates.ID_CLASSIC)
+        // 首次启动默认经典模板；但调起方显式传了模板（作业详情 → 工程记录）时必须尊重，不能覆盖
+        if (intent?.hasExtra(WatermarkCamera.EXTRA_TEMPLATE) != true) {
+            AppState.setTemplate(this, WatermarkTemplates.ID_CLASSIC)
+        }
         prefs.edit()
             .putString(WatermarkCamera.PREF_ASPECT, WatermarkCamera.ASPECT_4_3)
             .putBoolean(WatermarkCamera.PREF_FIRST_LAUNCH_DONE, true)

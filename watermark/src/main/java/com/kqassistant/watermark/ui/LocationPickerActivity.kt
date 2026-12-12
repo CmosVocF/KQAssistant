@@ -43,6 +43,12 @@ import kotlin.math.sqrt
  */
 class LocationPickerActivity : AppCompatActivity() {
 
+    companion object {
+        /** 由作业编辑页等调起时，选中地点只回传结果，不改水印相机的全局锁定地点。 */
+        const val EXTRA_FOR_RESULT = "pick_for_result"
+        const val EXTRA_PICKED_LOCATION = "picked_location"
+    }
+
     private class Entry(val name: String, val address: Address, val distM: Double)
 
     private class Row(val main: String, val sub: String, val adopt: String?)
@@ -213,7 +219,12 @@ class LocationPickerActivity : AppCompatActivity() {
             AdapterView.OnItemClickListener { _, _, position, _ ->
                 val row = rows[position]
                 val text = row.adopt ?: return@OnItemClickListener
-                AppState.lockLocation(this, text)
+                if (intent.getBooleanExtra(EXTRA_FOR_RESULT, false)) {
+                    setResult(RESULT_OK, android.content.Intent()
+                        .putExtra(EXTRA_PICKED_LOCATION, text))
+                } else {
+                    AppState.lockLocation(this, text)
+                }
                 finish() // 取景页 onResume 自动刷新 overlay
             }
         root.addView(listView, LinearLayout.LayoutParams(

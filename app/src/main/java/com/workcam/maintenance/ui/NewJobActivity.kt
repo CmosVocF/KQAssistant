@@ -13,6 +13,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.kqassistant.watermark.ui.LocationPickerActivity
 import com.kqassistant.watermark.ui.LocationProvider
 import com.workcam.maintenance.data.Job
 import com.workcam.maintenance.data.JobStore
@@ -44,8 +45,15 @@ class NewJobActivity : AppCompatActivity() {
     private var planTime: String = ""
 
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (LocationProvider.hasPermission(this)) doLocate()
-        // 未授权：地点留空，用户可手填
+        if (LocationProvider.hasPermission(this)) openLocationPicker()
+        // 未授权：地点留空/手填
+    }
+
+    private val locationPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == RESULT_OK) {
+            val text = res.data?.getStringExtra(LocationPickerActivity.EXTRA_PICKED_LOCATION)
+            if (!text.isNullOrBlank()) b.etLocation.setText(text)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,27 +88,23 @@ class NewJobActivity : AppCompatActivity() {
             title = "新建作业"
             planTime = dateFmt.format(Date())   // 只存当天日期，无时间输入
             b.etPlanTime.setText(planTime)
-            b.btnLocate.setOnClickListener {
-                if (LocationProvider.hasPermission(this)) doLocate()
-                else permLauncher.launch(
-                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-                )
-            }
             // 标签+下划线风格：点击横线（tvCategory）弹出带搜索的类别选择列表
             b.tvCategory.setOnClickListener { pickCategory() }
+        }
+        // 新建/编辑都用同一套地点选择：附近地点列表手动选，也可直接手输
+        b.btnLocate.setOnClickListener {
+            if (LocationProvider.hasPermission(this)) openLocationPicker()
+            else permLauncher.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
         }
         b.btnSave.setOnClickListener { save() }
     }
 
-    private fun doLocate() {
-        LocationProvider.request(this) { text ->
-            // 定位失败会回退占位文本；失败留空策略：占位/空则不填
-            if (text.isNotBlank() && text != com.kqassistant.watermark.WatermarkCamera.PLACEHOLDER_LOCATION &&
-                b.etLocation.text.isNullOrEmpty()
-            ) {
-                b.etLocation.setText(text)
-            }
-        }
+    private fun openLocationPicker() {
+        val i = Intent(this, LocationPickerActivity::class.java)
+        i.putExtra(LocationPickerActivity.EXTRA_FOR_RESULT, true)
+        locationPicker.launch(i)
     }
 
     private fun pickCategory() {
