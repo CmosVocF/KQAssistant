@@ -129,13 +129,13 @@ class JSBridge(
     @JavascriptInterface
     fun getXuanlunData(): String? {
         if (!localAllowed()) return null
-        return prefs.getString("xuanlun_data", null)
+        return XuanlunJobStore.load(context)
     }
 
     @JavascriptInterface
     fun setXuanlunData(json: String) {
         if (!localAllowed()) return
-        prefs.edit().putString("xuanlun_data", (json ?: "")).apply()
+        XuanlunJobStore.save(context, json ?: "")
     }
 
     /** 镟轮数据：模型配置（服务商 / 模型库 / 当前与备选模型，JSON 字符串）。 */
@@ -522,6 +522,7 @@ class JSBridge(
             if (dir.exists() && !dir.deleteRecursively()) {
                 return JSONObject().put("ok", false).put("error", "部分文件删除失败").toString()
             }
+            XuanlunJobStore.delete(context, jobId)
             JSONObject().put("ok", true).put("freed", freed).toString()
         } catch (e: Exception) {
             JSONObject().put("ok", false).put("error", e.message ?: "").toString()
@@ -543,7 +544,7 @@ class JSBridge(
             // 网页端会在列表为空时弹二次确认，提醒可能包含历史/丢失作业的照片。
             val base = java.io.File(context.filesDir, "xuanlun")
             base.listFiles()?.forEach { f ->
-                if (f.isDirectory && !valid.contains(f.name)) {
+                if (f.isDirectory && f.name != "jobs" && !valid.contains(f.name)) {
                     freed += dirSize(f)
                     if (!f.deleteRecursively()) { /* ignore */ }
                 }
