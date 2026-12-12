@@ -140,6 +140,8 @@ object XuanlunQueue {
             .put("jobId", t.jobId).put("section", t.section)
             .put("axle", t.axle).put("imagePath", t.path).toString()
         exec.execute {
+            // 任务之间留一点间隔，降低服务商瞬时限流/空响应的概率
+            try { Thread.sleep(500) } catch (e: InterruptedException) { }
             val res = try {
                 processor?.invoke(req) ?: JSONObject().put("ok", false).put("error", "识别器未初始化")
             } catch (t2: Throwable) {

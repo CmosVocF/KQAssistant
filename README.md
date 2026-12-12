@@ -182,7 +182,7 @@ Release 复用 debug keystore，可直接安装测试。
 
 ## 版本与测试包
 
-- 当前版本：`1.5.2-beta-9`（包名 `com.kqassistant`；启动时一次性申请相机/定位/存储权限；识别结果保存后才写入表格）。
+- 当前版本：`1.5.2-beta-10`（包名 `com.kqassistant`；启动时一次性申请权限；识别空响应自动重试、队列任务间隔 500ms）。
 - **包名**：`applicationId` / `namespace` / 代码包统一为 `com.kqassistant`；旧包 `com.hrpunch` 的数据不共享，需卸载重装。
 - **调试期版本规则**：反复修复/调试新功能时**不要递增 `versionCode`**，只用 `1.5.2-beta-1`、`beta-2`、`beta-3`… 区分调试包；等用户确认没有 bug、并明确要求后，才提升正式版本号（`versionCode` +1、去掉 `-beta-N`）。
 - 测试构建：`1.4.0-test001`、`test002` … 递增，`versionCode` 每次 +1；

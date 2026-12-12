@@ -449,6 +449,7 @@ JSON 格式：
 
             val file = java.io.File(imagePath)
             if (!file.exists()) throw IllegalStateException("图片不存在：" + imagePath)
+            if (file.length() < 2048) throw IllegalStateException("图片文件异常（仅 " + file.length() + " 字节）")
             val b64 = android.util.Base64.encodeToString(file.readBytes(), android.util.Base64.NO_WRAP)
             val dataUrl = "data:image/jpeg;base64,$b64"
 
@@ -458,16 +459,32 @@ JSON 格式：
                 val reasoning = c.optString("reasoning")
                 val attempts = if (reasoning.isNotEmpty()) listOf(reasoning, "") else listOf("")
                 for (r in attempts) {
-                    if (System.currentTimeMillis() - started > 180_000) {
-                        lastError = "总耗时超过 180 秒，已停止重试"
-                        break
-                    }
-                    try {
-                        val parsed = xlChatOnce(c, dataUrl, r)
-                        out.put("ok", true).put("data", parsed).put("model", c.optString("model"))
-                        return out
-                    } catch (e: Exception) {
-                        lastError = "[" + c.optString("model") + "] " + (e.message ?: "识别失败")
+                    var attemptNo = 0
+                    while (true) {
+                        attemptNo++
+                        if (System.currentTimeMillis() - started > 180_000) {
+                            lastError = "总耗时超过 180 秒，已停止重试"
+                            break
+                        }
+                        try {
+                            val parsed = xlChatOnce(c, dataUrl, r)
+                            out.put("ok", true).put("data", parsed).put("model", c.optString("model"))
+                            return out
+                        } catch (e: Exception) {
+                            val msg = e.message ?: "识别失败"
+                            lastError = "[" + c.optString("model") + "] " + msg
+                            // 空内容/限流/服务端 5xx/超时：同一模型重试一次，避免偶发空响应直接判失败
+                            val retryable = msg.contains("返回空内容") ||
+                                msg.contains("HTTP 429") || msg.contains("HTTP 5") ||
+                                msg.contains("超时") || msg.contains("timed out")
+                            if (retryable && attemptNo < 2 &&
+                                System.currentTimeMillis() - started < 170_000
+                            ) {
+                                try { Thread.sleep(1500) } catch (ie: InterruptedException) { }
+                                continue
+                            }
+                            break
+                        }
                     }
                 }
                 if (System.currentTimeMillis() - started > 180_000) break
@@ -491,13 +508,23 @@ JSON 格式：
             .put("image_url", org.json.JSONObject().put("url", dataUrl)))
         body.put("messages", org.json.JSONArray().put(
             org.json.JSONObject().put("role", "user").put("content", content)))
-        body.put("max_tokens", 2048)
+        body.put("max_tokens", if (reasoning.isNotEmpty()) 4096 else 2048)
         body.put("temperature", 0.1)
         if (reasoning.isNotEmpty()) body.put("reasoning_effort", reasoning)
         val resp = xlPostJson(c.optString("base") + "/chat/completions", body.toString(), c.optString("key"))
-        val txt = resp.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
-            ?.optString("content") ?: ""
-        if (txt.isBlank()) throw IllegalStateException("模型返回空内容")
+        val choice = resp.optJSONArray("choices")?.optJSONObject(0)
+        val msg = choice?.optJSONObject("message")
+        val txt = msg?.optString("content") ?: ""
+        if (txt.isBlank()) {
+            val fin = choice?.optString("finish_reason") ?: ""
+            val reasoningLen = (msg?.optString("reasoning_content") ?: "").length
+            val apiErr = resp.optJSONObject("error")?.optString("message") ?: ""
+            throw IllegalStateException(
+                "模型返回空内容（finish_reason=" + fin.ifEmpty { "?" } +
+                    "，reasoning=" + reasoningLen + "字" +
+                    (if (apiErr.isNotEmpty()) "，error=" + apiErr.take(80) else "") + "）"
+            )
+        }
         return parseJsonLoose(txt)
     }
 
