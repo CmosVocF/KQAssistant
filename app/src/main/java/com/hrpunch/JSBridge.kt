@@ -13,7 +13,9 @@ class JSBridge(
     private val onOpenSite: ((String) -> Unit)? = null,
     private val onPickImage: ((String) -> Unit)? = null,
     private val onRecognize: ((String) -> Unit)? = null,
-    private val onLlmResult: ((String, String) -> Unit)? = null
+    private val onLlmResult: ((String, String) -> Unit)? = null,
+    private val onHiddenResult: ((Boolean) -> Unit)? = null,
+    private val onActivateHidden: ((Boolean, String) -> Unit)? = null
 ) {
 
     private val prefs: SharedPreferences =
@@ -364,5 +366,116 @@ class JSBridge(
             try { JSONObject().put("ok", false).put("status", 0).put("text", e.message ?: "network error").toString() }
             catch (e2: Exception) { """{"ok":false,"status":0,"text":"network error"}""" }
         }
+    }
+
+    // ==================== 隐藏功能（人力资源 / 员工培训） ====================
+
+    @JavascriptInterface
+    fun isHiddenEnabled(): Boolean = prefs.getBoolean("hidden_enabled", false)
+
+    /** 启动/回到引导页时调用：只有已激活过才去校验远端配置；失败即关闭。 */
+    @JavascriptInterface
+    fun refreshHidden() {
+        if (!prefs.getBoolean("hidden_enabled", false)) return
+        Thread {
+            val on = checkHiddenConfig()
+            prefs.edit().putBoolean("hidden_enabled", on).apply()
+            onHiddenResult?.invoke(on)
+        }.start()
+    }
+
+    /** 设置页输入 csdt/csdt/1 时调用：校验远端配置，通过则开启隐藏功能。 */
+    @JavascriptInterface
+    fun activateHidden() {
+        Thread {
+            val on = checkHiddenConfig()
+            if (on) prefs.edit().putBoolean("hidden_enabled", true).apply()
+            onActivateHidden?.invoke(on, if (on) "校验通过，隐藏功能已开启" else "校验失败：配置未开启或无法访问")
+        }.start()
+    }
+
+    private fun checkHiddenConfig(): Boolean {
+        val urls = listOf(
+            "https://gitee.com/cmosvocf/kq_config/raw/master/config.json",
+            "https://gitee.com/cmosvocf/kq_config/raw/main/config.json"
+        )
+        for (u in urls) {
+            try {
+                val conn = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+                conn.requestMethod = "GET"
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                conn.instanceFollowRedirects = true
+                conn.setRequestProperty("User-Agent", "KQAssistant")
+                val code = conn.responseCode
+                if (code !in 200..299) { conn.disconnect(); continue }
+                val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                conn.disconnect()
+                val t = text.trim()
+                if (t == "1" || t.equals("true", true)) return true
+                return try {
+                    org.json.JSONObject(t).optBoolean("enabled", false)
+                } catch (e: Exception) {
+                    t.contains("\"enabled\"") && t.contains("true")
+                }
+            } catch (e: Exception) {
+                /* try next url */
+            }
+        }
+        return false
+    }
+
+    // ==================== 镟轮数据：删除作业 / 清理无用数据 ====================
+
+    /** 删除某个作业的照片目录，返回回收字节数。 */
+    @JavascriptInterface
+    fun xuanlunDeleteJob(jobId: String): String {
+        return try {
+            val dir = java.io.File(context.filesDir, "xuanlun/$jobId")
+            val freed = dirSize(dir)
+            if (dir.exists() && !dir.deleteRecursively()) {
+                return JSONObject().put("ok", false).put("error", "部分文件删除失败").toString()
+            }
+            JSONObject().put("ok", true).put("freed", freed).toString()
+        } catch (e: Exception) {
+            JSONObject().put("ok", false).put("error", e.message ?: "").toString()
+        }
+    }
+
+    /** 清理：删除不再对应任何作业的图片目录 + 导出临时文件。 */
+    @JavascriptInterface
+    fun xuanlunSweep(validIdsJson: String): String {
+        return try {
+            val valid = HashSet<String>()
+            try {
+                val arr = org.json.JSONArray(validIdsJson)
+                for (i in 0 until arr.length()) valid.add(arr.optString(i))
+            } catch (e: Exception) { /* ignore */ }
+            var freed = 0L
+            val base = java.io.File(context.filesDir, "xuanlun")
+            base.listFiles()?.forEach { f ->
+                if (f.isDirectory && !valid.contains(f.name)) {
+                    freed += dirSize(f)
+                    if (!f.deleteRecursively()) { /* ignore */ }
+                }
+            }
+            val export = java.io.File(context.cacheDir, "xuanlun_export")
+            export.listFiles()?.forEach { f ->
+                freed += f.length()
+                if (!f.delete()) { /* ignore */ }
+            }
+            JSONObject().put("ok", true).put("freed", freed).toString()
+        } catch (e: Exception) {
+            JSONObject().put("ok", false).put("error", e.message ?: "").toString()
+        }
+    }
+
+    private fun dirSize(d: java.io.File): Long {
+        var sum = 0L
+        try {
+            if (d.isFile) return d.length()
+            d.walkTopDown().forEach { if (it.isFile) sum += it.length() }
+        } catch (e: Exception) { /* ignore */ }
+        return sum
     }
 }

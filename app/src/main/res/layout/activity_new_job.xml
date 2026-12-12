@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/tvWorkerLabel" android:layout_width="72dp" android:layout_height="wrap_content"
+            android:text="作业人" />
+        <EditText android:id="@+id/etWorker" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:inputType="textPersonName" android:textSize="16sp" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView android:layout_width="72dp" android:layout_height="wrap_content"
+            android:text="作业区域" />
+        <EditText android:id="@+id/etWorkArea" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:inputType="text" android:textSize="16sp" />
+    </LinearLayout>
+
+    <!-- 设备编号：选填。填了水印显示「设备：xxx，编号：xxx」、导出文件名带编号；不填两者都不出现 -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView android:layout_width="72dp" android:layout_height="wrap_content" android:text="设备编号" />
+        <EditText android:id="@+id/etDeviceNo" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:inputType="text" android:textSize="16sp" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView android:layout_width="72dp" android:layout_height="wrap_content" android:text="作业地点" />
+        <EditText android:id="@+id/etLocation" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:inputType="text" android:textSize="16sp" />
+        <Button android:id="@+id/btnLocate" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="定位" style="?android:attr/buttonBarButtonStyle" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView android:layout_width="72dp" android:layout_height="wrap_content" android:text="日期" />
+        <TextView android:id="@+id/etPlanTime" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:minHeight="40dp" android:gravity="center_vertical" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView android:layout_width="72dp" android:layout_height="wrap_content" android:text="备注" />
+        <EditText android:id="@+id/etNote" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:inputType="textMultiLine" />
+    </LinearLayout>
+
+    <!-- 作业内容：与其它字段一致的"标签+下划线"风格；只读 TextView 套 EditText 样式得到下划线，点击弹类别选择 -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <TextView android:layout_width="72dp" android:layout_height="wrap_content" android:text="作业内容" />
+        <TextView android:id="@+id/tvCategory" style="@style/Widget.AppCompat.EditText"
+            android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:minHeight="48dp" android:gravity="center_vertical"
+            android:textSize="16sp" android:textColor="#9E9E9E"
+            android:clickable="true" android:focusable="false" android:focusableInTouchMode="false"
+            android:text="未选择" />
+    </LinearLayout>
+
+    <Button android:id="@+id/btnSave" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:text="保存并开始拍照" />
+</LinearLayout>

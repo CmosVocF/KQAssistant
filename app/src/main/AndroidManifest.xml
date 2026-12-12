@@ -53,6 +53,34 @@
             android:screenOrientation="portrait"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
 
+        <!-- 作业水印助手（原检修水印相机：作业列表 + 作业详情 + 水印相机） -->
+        <activity
+            android:name="com.workcam.maintenance.ui.MainActivity"
+            android:exported="false"
+            android:label="作业水印助手"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar" />
+        <activity
+            android:name="com.workcam.maintenance.ui.NewJobActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar" />
+        <activity
+            android:name="com.workcam.maintenance.ui.JobDetailActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="com.workcam.maintenance.ui.CategoryLibraryActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar" />
+        <activity
+            android:name="com.workcam.maintenance.ui.CategoryDetailActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar" />
+        <activity
+            android:name="com.workcam.maintenance.ui.TablePreviewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.DarkActionBar" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

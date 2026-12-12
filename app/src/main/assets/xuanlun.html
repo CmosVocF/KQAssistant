@@ -10,7 +10,7 @@
   <div class="topbar">
     <button class="icon-btn" id="btnBack" title="返回引导页">‹</button>
     <div class="title">镟轮数据</div>
-    <div style="width:36px"></div>
+    <button class="icon-btn" id="btnMore" title="更多">⋯</button>
   </div>
 
   <main>
@@ -19,8 +19,16 @@
       <button class="ghost" id="btnModels">模型</button>
     </div>
     <div class="job-list" id="jobList"></div>
-    <div class="hint" id="emptyHint">还没有作业。点击「＋ 新建作业」：只填线路与车号；日期、人员等进入作业后按节填写。</div>
+    <div class="hint" id="emptyHint">还没有作业。点击「＋ 新建作业」：只填线路与车号；日期、人员等进入作业后按节填写。长按作业卡片可删除作业。</div>
   </main>
+
+  <div class="modal hidden" id="moreModal">
+    <div class="modal-box">
+      <h3>更多</h3>
+      <button class="ghost" id="btnSweep" style="width:100%;margin-bottom:8px">清理无用数据</button>
+      <button class="ghost" id="btnMoreCancel" style="width:100%">取消</button>
+    </div>
+  </div>
 
   <div class="modal hidden" id="modal">
     <div class="modal-box">
@@ -66,9 +74,56 @@
       openBtn.onclick = function () { location.href = 'xuanlun-job.html#' + encodeURIComponent(job.id); };
       acts.appendChild(openBtn);
       card.appendChild(info); card.appendChild(acts);
+      var pressTimer = null;
+      card.addEventListener('touchstart', function () {
+        pressTimer = setTimeout(function () { pressTimer = null; confirmDelete(job); }, 650);
+      });
+      card.addEventListener('touchend', function () {
+        if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      });
+      card.addEventListener('touchmove', function () {
+        if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      });
       box.appendChild(card);
     });
   }
+
+  function fmtBytes(n) {
+    n = n || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  function confirmDelete(job) {
+    if (!confirm('删除作业 ' + job.line + '号线 · ' + job.car + '车？\n该作业已上传的照片会一起删除。')) return;
+    try {
+      if (window.HRBridge && HRBridge.xuanlunDeleteJob) HRBridge.xuanlunDeleteJob(job.id);
+    } catch (e) { /* ignore */ }
+    data.jobs = data.jobs.filter(function (j) { return j.id !== job.id; });
+    XL.save(data);
+    render();
+  }
+
+  document.getElementById('btnMore').onclick = function () {
+    document.getElementById('moreModal').classList.remove('hidden');
+  };
+  document.getElementById('btnMoreCancel').onclick = function () {
+    document.getElementById('moreModal').classList.add('hidden');
+  };
+  document.getElementById('btnSweep').onclick = function () {
+    document.getElementById('moreModal').classList.add('hidden');
+    if (!confirm('清理无用数据？\n· 已删除作业残留的照片\n· 导出临时文件\n\n不会影响现存作业的照片。')) return;
+    try {
+      if (!(window.HRBridge && HRBridge.xuanlunSweep)) { alert('当前版本不支持清理'); return; }
+      var ids = data.jobs.map(function (j) { return j.id; });
+      var r = JSON.parse(HRBridge.xuanlunSweep(JSON.stringify(ids)));
+      if (r && r.ok) alert('已清理，回收 ' + fmtBytes(r.freed));
+      else alert('清理失败：' + ((r && r.error) || '未知错误'));
+    } catch (e) {
+      alert('清理失败：' + (e && e.message ? e.message : e));
+    }
+  };
 
   document.getElementById('btnNew').onclick = function () {
     document.getElementById('newErr').textContent = '';

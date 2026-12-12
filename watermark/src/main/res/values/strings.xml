@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 顶栏 -->
+    <string name="wm_settings">设置</string>
+    <string name="wm_back">返回</string>
+    <string name="wm_countdown">倒计时</string>
+    <string name="wm_flash">闪光灯</string>
+    <string name="wm_flip">翻转</string>
+    <string name="wm_flash_on_badge">开</string>
+    <string name="wm_flash_off_badge">关</string>
+    <string name="wm_flash_torch_badge">常亮</string>
+
+    <!-- 底栏（B4a：砍掉"相册""滤镜"） -->
+    <string name="wm_location">地点</string>
+    <string name="wm_watermark">水印</string>
+
+    <!-- 提示文案 -->
+    <string name="wm_template_soon">模板即将上线</string>
+    <string name="wm_no_camera_permission">未获得相机权限，无法预览拍照</string>
+    <string name="wm_camera_permission_needed">无相机权限，请到系统设置开启</string>
+    <string name="wm_crash_title">应用异常（堆栈已存日志文件）</string>
+    <string name="wm_capture_failed">拍照失败，请重试</string>
+    <string name="wm_camera_busy">处理中，请稍候</string>
+    <string name="wm_locked_by_caller">参数由调用方锁定</string>
+    <string name="wm_no_template">暂无模板</string>
+    <string name="wm_saved">已保存：%1$s</string>
+    <string name="wm_aspect_default">4:3</string>
+    <string name="wm_aspect_changed">照片比例：%1$s</string>
+    <string name="wm_set_aspect">照片比例</string>
+
+    <!-- 模板抽屉 -->
+    <string name="wm_tab_recent">最近</string>
+    <string name="wm_tab_work">工作</string>
+    <string name="wm_tab_general">通用</string>
+    <string name="wm_tab_life">生活</string>
+    <string name="wm_tpl_none">无水印</string>
+    <string name="wm_tpl_classic">经典时间地点</string>
+    <string name="wm_tpl_project">工程记录</string>
+
+    <!-- 水印编辑对话框 -->
+    <string name="wm_edit_title">编辑水印</string>
+    <string name="wm_field_title">标题</string>
+    <string name="wm_field_work_area">作业区域</string>
+    <string name="wm_field_work_content">作业内容</string>
+    <string name="wm_field_item_name">作业项目</string>
+    <string name="wm_field_location">地点</string>
+    <string name="wm_field_remark">备注</string>
+    <string name="wm_ok">确定</string>
+    <string name="wm_cancel">取消</string>
+
+    <!-- 水印编辑整页（B8b） -->
+    <string name="wm_edit_page_title">水印编辑</string>
+    <string name="wm_save">保存</string>
+
+    <!-- 设置页 -->
+    <string name="wm_set_fields_default">各字段默认值</string>
+    <string name="wm_set_show_week">显示星期</string>
+    <string name="wm_set_24h">24小时制</string>
+    <string name="wm_set_location">定位开关</string>
+    <string name="wm_set_location_hint">关闭后水印地点固定为"我在这里"，且不再申请定位权限</string>
+    <string name="wm_set_default_template">默认模板</string>
+    <string name="wm_set_hint">改动即时写入，返回取景页生效</string>
+
+    <!-- 变焦胶囊 -->
+    <string name="wm_zoom_default">1.0X</string>
+    <string name="wm_zoom_front_unsupported">本机前置不支持变焦</string>
+    <string name="wm_zoom_single_step">本机只有 1 档变焦（%1$s）</string>
+
+    <!-- 烧录失败（B6：带阶段名，用户可直接报） -->
+    <string name="wm_burn_failed_stage">水印写入失败(%1$s)</string>
+    <string name="wm_burn_error_title">水印写入失败</string>
+    <string name="wm_copy">复制</string>
+    <string name="wm_burn_error_note">未加水印的临时照片已删除，相册不会出现无 watermark 的图。</string>
+
+    <!-- 地点选择页（B4b） -->
+    <string name="wm_loc_title">位置</string>
+    <string name="wm_loc_refresh">刷新</string>
+    <string name="wm_loc_change">修改</string>
+    <string name="wm_loc_level_hint">地址显示级别，可设置省/市/区/镇</string>
+    <string name="wm_loc_search_hint">搜索 或 自定义位置</string>
+    <string name="wm_loc_locating">定位中…</string>
+    <string name="wm_loc_no_results">未能获取附近位置，可直接输入自定义位置</string>
+    <string name="wm_loc_no_match">无匹配结果，可直接采用下方自定义位置</string>
+    <string name="wm_loc_unknown_city">未知城市</string>
+    <string name="wm_loc_custom_fmt">＋ 自定义位置：\"%1$s\"</string>
+    <string name="wm_loc_dist_m">%1$d 米</string>
+    <string name="wm_loc_dist_km">%1$.1f 公里</string>
+    <string name="wm_loc_level_title">地址显示级别</string>
+    <string-array name="wm_loc_levels">
+        <item>省</item>
+        <item>市</item>
+        <item>区</item>
+        <item>镇/街道</item>
+    </string-array>
+</resources>

@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "HRPunch"
 include(":app")
+include(":watermark")

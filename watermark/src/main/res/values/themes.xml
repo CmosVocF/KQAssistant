@@ -1,0 +1,48 @@
+<resources>
+    <style name="Theme.WatermarkCamera" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="colorAccent">#FF4E7CC4</item>
+    </style>
+
+    <!-- 地点选择页（B4b）：浅色白底黑字，状态栏深蓝（原版取景页黑、此页单独定主题） -->
+    <style name="Theme.WmPicker" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">#FF2B579A</item>
+        <item name="android:navigationBarColor">#FF2B579A</item>
+        <item name="colorAccent">#FF3A73C3</item>
+    </style>
+
+    <!-- B8b 水印编辑整页：白底浅色 + 状态栏白底深色字（windowLightStatusBar 需 API23，minSdk=24 满足） -->
+    <style name="Theme.WmEdit" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:navigationBarColor">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="colorAccent">#FF3A73C3</item>
+    </style>
+
+    <!-- 模板抽屉（DESIGN 4.2）：深色半透明 + 圆角顶部。
+         活动主题是 AppCompat，故显式给 BottomSheetDialog 指定 Material3 抽屉主题。 -->
+    <style name="ThemeOverlay.WmBottomSheet" parent="Theme.Material3.Dark.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.WmBottomSheet</item>
+        <item name="colorAccent">#FF4E7CC4</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:statusBarColor">#CC1E1E1E</item>
+        <item name="android:navigationBarColor">#CC1E1E1E</item>
+    </style>
+
+    <style name="Widget.WmBottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">#CC1E1E1E</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.WmBottomSheet</item>
+    </style>
+
+    <style name="ShapeAppearance.WmBottomSheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">16dp</item>
+        <item name="cornerSizeTopRight">16dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+</resources>

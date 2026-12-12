@@ -11,8 +11,8 @@ android {
         applicationId = "com.hrpunch"
         minSdk = 24
         targetSdk = 34
-        versionCode = 42
-        versionName = "1.4.3-beta"
+        versionCode = 43
+        versionName = "1.5.0-beta"
     }
 
     signingConfigs {
@@ -41,6 +41,10 @@ android {
         jvmTarget = "17"
     }
 
+    buildFeatures {
+        viewBinding = true
+    }
+
     // 每个版本的 APK 文件名带版本号，避免不同测试版互相覆盖
     applicationVariants.all {
         val vn = versionName ?: ""
@@ -57,4 +61,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.webkit:webkit:1.10.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation("androidx.recyclerview:recyclerview:1.1.0")
+    implementation(project(":watermark"))
 }

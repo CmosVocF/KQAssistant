@@ -65,6 +65,9 @@
     setXuanlunData: function (s) { try { localStorage.setItem(K1, s); } catch (e) {} },
     getXuanlunModels: function () { return localStorage.getItem(K2); },
     setXuanlunModels: function (s) { try { localStorage.setItem(K2, s); } catch (e) {} },
+    isHiddenEnabled: function () { return false; },
+    refreshHidden: function () { },
+    activateHidden: function () { if (window.__activateHidden) window.__activateHidden(false, '浏览器预览：隐藏功能未开启'); },
     openSite: function (site) {
       var map = { home: 'launcher.html', xuanlun: 'xuanlun.html', 'xuanlun-settings': 'xuanlun-settings.html' };
       if (map[site]) location.href = map[site];

@@ -150,6 +150,21 @@ class MainActivity : AppCompatActivity() {
                         "window.__llmResult(" + org.json.JSONObject.quote(id) + "," + json + ")", null
                     )
                 }
+            },
+            onHiddenResult = { on ->
+                runOnUiThread {
+                    webView.evaluateJavascript(
+                        "window.__hiddenChanged && window.__hiddenChanged($on)", null
+                    )
+                }
+            },
+            onActivateHidden = { ok, msg ->
+                runOnUiThread {
+                    webView.evaluateJavascript(
+                        "window.__activateHidden && window.__activateHidden($ok," +
+                            org.json.JSONObject.quote(msg) + ")", null
+                    )
+                }
             }
         ), "HRBridge")
 
@@ -243,6 +258,16 @@ class MainActivity : AppCompatActivity() {
             "xuanlun" -> webView.loadUrl(XUANLUN_URL)
             "xuanlun-settings" -> webView.loadUrl(XUANLUN_SETTINGS_URL)
             "home" -> webView.loadUrl(LAUNCHER_URL)
+            "workcam" -> startActivity(
+                Intent(this, com.workcam.maintenance.ui.MainActivity::class.java)
+            )
+            "watermark-camera" -> startActivity(
+                Intent(this, com.hrpunch.watermark.CaptureActivity::class.java)
+                    .putExtra(
+                        com.hrpunch.watermark.WatermarkCamera.EXTRA_TEMPLATE,
+                        com.hrpunch.watermark.WatermarkCamera.TEMPLATE_CLASSIC_TIME_LOCATION
+                    )
+            )
         }
     }
 

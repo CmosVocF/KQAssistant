@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <!-- 预览画框：宽高比 == 当前照片比例（竖屏宽/高），由代码 applyPreviewBox() 设定尺寸。
+         4:3 → 竖的 3:4 画框（1080x1440，**贴着顶栏下沿**，多余黑区留到底部）；
+         16:9 → 9:16 画框（1080x1920，几乎满屏）。参照原版相机：预览不被上下居中挤到中间。
+         黑边由本容器外的根布局黑色背景自然形成，不画任何遮罩/边框。 -->
+    <FrameLayout
+        android:id="@+id/previewBox"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_gravity="top"
+        android:background="#FF000000">
+
+        <!-- 预览：CameraX 直通 Surface，零逐帧处理（DESIGN 5.2 第 5 条）。
+             ScaleType 由代码设为 FILL_CENTER：画框与成片同比例 → 4:3 不裁切、16:9 只裁左右，
+             与成片裁剪方向一致（所见即所得） -->
+        <androidx.camera.view.PreviewView
+            android:id="@+id/preview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#FF000000" />
+
+        <!-- 实时水印 overlay：单个自定义 View，只在水印内容变化时重绘；尺寸 = 画框尺寸 -->
+        <com.hrpunch.watermark.ui.WatermarkOverlayView
+            android:id="@+id/overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="true"
+            android:focusable="false" />
+    </FrameLayout>
+
+    <!-- 无相机权限提示（预览占位文本，同时快门禁用） -->
+    <TextView
+        android:id="@+id/noCameraText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:alpha="0.9"
+        android:gravity="center"
+        android:text="@string/wm_camera_permission_needed"
+        android:textColor="#FFFFFFFF"
+        android:textSize="15sp"
+        android:visibility="gone" />
+
+    <!-- 倒计时大号数字（倒计时期间覆盖快门区） -->
+    <TextView
+        android:id="@+id/countdownText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:shadowColor="#80000000"
+        android:shadowRadius="10"
+        android:textColor="#FFFFFFFF"
+        android:textSize="110sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- 比例胶囊：变焦胶囊左侧，点击循环 4:3 ↔ 16:9，即时生效并持久化 -->
+    <TextView
+        android:id="@+id/aspectCapsule"
+        android:layout_width="44dp"
+        android:layout_height="34dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="66dp"
+        android:layout_marginBottom="100dp"
+        android:background="@drawable/bg_zoom_capsule"
+        android:clickable="true"
+        android:focusable="false"
+        android:gravity="center"
+        android:text="@string/wm_aspect_default"
+        android:textColor="#FFFFFFFF"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <!-- 变焦胶囊：贴底栏上沿右侧（底栏 92dp + 8dp），点击按真实镜头循环切档，另支持捏合 -->
+    <TextView
+        android:id="@+id/zoomCapsule"
+        android:layout_width="44dp"
+        android:layout_height="34dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="100dp"
+        android:background="@drawable/bg_zoom_capsule"
+        android:clickable="true"
+        android:focusable="false"
+        android:gravity="center"
+        android:text="@string/wm_zoom_default"
+        android:textColor="#FFFFFFFF"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <!-- 顶栏（B4a：压到 50dp，图标 22dp、标签 9sp，缩小 padding 让预览可视区更大） -->
+    <LinearLayout
+        android:id="@+id/topBar"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:layout_gravity="top"
+        android:background="@drawable/bg_top_bar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/settingsItem"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:clickable="true"
+            android:focusable="false"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_wm_settings" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/wm_settings"
+                android:textColor="#FFFFFFFF"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent">
+
+            <LinearLayout
+                android:id="@+id/countdownItem"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:focusable="false"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_wm_timer" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/wm_countdown"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/countdownBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_badge"
+                android:minWidth="14dp"
+                android:paddingStart="3dp"
+                android:paddingEnd="3dp"
+                android:gravity="center"
+                android:textColor="#FFFFFFFF"
+                android:textSize="8sp"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent">
+
+            <LinearLayout
+                android:id="@+id/flashItem"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:focusable="false"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp">
+
+                <ImageView
+                    android:id="@+id/flashIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_wm_flash_off" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/wm_flash"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/flashBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_badge"
+                android:paddingStart="3dp"
+                android:paddingEnd="3dp"
+                android:gravity="center"
+                android:text="@string/wm_flash_off_badge"
+                android:textColor="#FFFFFFFF"
+                android:textSize="8sp" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/flipItem"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:clickable="true"
+            android:focusable="false"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_wm_flip" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/wm_flip"
+                android:textColor="#FFFFFFFF"
+                android:textSize="9sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 底栏（B4a 砍掉"滤镜""相册"，剩三件：地点偏左 / 快门居中 / 水印偏右） -->
+    <LinearLayout
+        android:id="@+id/bottomBar"
+        android:layout_width="match_parent"
+        android:layout_height="92dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_top_bar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/locationItem"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="false"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_wm_location_send" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/wm_location"
+                android:textColor="#FFFFFFFF"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.6">
+
+            <View
+                android:id="@+id/shutterButton"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_shutter"
+                android:clickable="true"
+                android:focusable="false" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/watermarkItem"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="false"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_wm_watermark" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/wm_watermark"
+                android:textColor="#FFFFFFFF"
+                android:textSize="9sp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

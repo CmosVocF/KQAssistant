@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 作业详情表格行：行 root 与所有 cell 全部 wrap_content（cell 用 match_parent 会被
+     RecyclerView 的 AT_MOST 测量撑成整屏高），单元格不画任何边框背景，
+     横线 + 列竖线全部由 GridLineDecoration 统一画，网格上下贯通。
+     互验/专项验列 = 原文本（√/是/红字要求）+ 40dp 拍照槽（仅去重后的锚定行显示，顶格）。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <TextView android:id="@+id/tvArea" android:layout_width="0dp" android:layout_weight="14"
+        android:layout_height="wrap_content" android:minHeight="36dp"
+        android:padding="4dp" android:textSize="11sp" />
+
+    <TextView android:id="@+id/tvName" android:layout_width="0dp" android:layout_weight="18"
+        android:layout_height="wrap_content" android:minHeight="36dp"
+        android:padding="4dp" android:textSize="11sp" />
+
+    <TextView android:id="@+id/tvRequirement" android:layout_width="0dp" android:layout_weight="42"
+        android:layout_height="wrap_content" android:minHeight="36dp"
+        android:padding="4dp" android:textSize="11sp" />
+
+    <!-- 互验列：原文本 + 拍照槽（槽默认 gone，行高由内容决定） -->
+    <LinearLayout android:layout_width="0dp" android:layout_weight="13"
+        android:layout_height="wrap_content" android:minHeight="36dp" android:orientation="vertical"
+        android:padding="4dp" android:gravity="top">
+        <TextView android:id="@+id/tvHuYan" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="9sp" android:visibility="gone" />
+        <FrameLayout android:id="@+id/slotHuYan" android:layout_width="40dp" android:layout_height="40dp"
+            android:layout_gravity="top|start" android:layout_marginTop="2dp"
+            android:visibility="gone">
+            <ImageView android:id="@+id/imgHuYan" android:layout_width="40dp" android:layout_height="40dp"
+                android:padding="2dp" android:background="@drawable/photo_slot_frame"
+                android:scaleType="centerCrop" android:src="@drawable/ic_add" />
+            <TextView android:id="@+id/badgeHuYan" android:layout_width="8dp" android:layout_height="8dp"
+                android:layout_gravity="top|end" android:background="@drawable/badge_red"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- 专项验列：原文本 + 拍照槽（槽默认 gone） -->
+    <LinearLayout android:layout_width="0dp" android:layout_weight="13"
+        android:layout_height="wrap_content" android:minHeight="36dp" android:orientation="vertical"
+        android:padding="4dp" android:gravity="top">
+        <TextView android:id="@+id/tvZhuanXiang" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="9sp" android:visibility="gone" />
+        <FrameLayout android:id="@+id/slotZhuanXiang" android:layout_width="40dp" android:layout_height="40dp"
+            android:layout_gravity="top|start" android:layout_marginTop="2dp"
+            android:visibility="gone">
+            <ImageView android:id="@+id/imgZhuanXiang" android:layout_width="40dp" android:layout_height="40dp"
+                android:padding="2dp" android:background="@drawable/photo_slot_frame"
+                android:scaleType="centerCrop" android:src="@drawable/ic_add" />
+            <TextView android:id="@+id/badgeZhuanXiang" android:layout_width="8dp" android:layout_height="8dp"
+                android:layout_gravity="top|end" android:background="@drawable/badge_red"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

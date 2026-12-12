@@ -76,14 +76,14 @@
   <p class="sub">请选择要进入的系统</p>
 
   <div class="cards">
-    <button class="card" type="button" onclick="HRBridge.openSite('hr')">
+    <button class="card" type="button" id="cardHr" style="display:none" onclick="HRBridge.openSite('hr')">
       <div>
         <div class="name">人力资源</div>
         <div class="desc">考勤 · 打卡</div>
       </div>
       <span class="arrow">›</span>
     </button>
-    <button class="card" type="button" onclick="HRBridge.openSite('exam')">
+    <button class="card" type="button" id="cardExam" style="display:none" onclick="HRBridge.openSite('exam')">
       <div>
         <div class="name">员工培训</div>
         <div class="desc">在线考试 · 自动答题</div>
@@ -97,8 +97,45 @@
       </div>
       <span class="arrow">›</span>
     </button>
+    <button class="card" type="button" onclick="HRBridge.openSite('workcam')">
+      <div>
+        <div class="name">作业水印助手</div>
+        <div class="desc">检修作业 · 水印拍照 · 导出</div>
+      </div>
+      <span class="arrow">›</span>
+    </button>
+    <button class="card" type="button" onclick="HRBridge.openSite('watermark-camera')">
+      <div>
+        <div class="name">水印相机</div>
+        <div class="desc">经典时间地点水印 · 即拍即用</div>
+      </div>
+      <span class="arrow">›</span>
+    </button>
   </div>
 
   <div class="footer">本地引导页 · 不占用网络</div>
+
+  <script>
+  (function () {
+    function applyHidden(on) {
+      ['cardHr', 'cardExam'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = on ? '' : 'none';
+      });
+    }
+    try {
+      if (window.HRBridge && HRBridge.isHiddenEnabled) applyHidden(HRBridge.isHiddenEnabled());
+      if (window.HRBridge && HRBridge.refreshHidden) HRBridge.refreshHidden();
+    } catch (e) { /* ignore */ }
+    window.__hiddenChanged = applyHidden;
+    window.addEventListener('pageshow', function () {
+      try { if (window.HRBridge && HRBridge.isHiddenEnabled) applyHidden(HRBridge.isHiddenEnabled()); } catch (e) { /* ignore */ }
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      try { if (window.HRBridge && HRBridge.isHiddenEnabled) applyHidden(HRBridge.isHiddenEnabled()); } catch (e) { /* ignore */ }
+    });
+  })();
+  </script>
 </body>
 </html>

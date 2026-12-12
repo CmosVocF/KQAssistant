@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KQ助手</string>
+
+    <string name="no_data">数据未导入</string>
+    <string name="new_job">新建作业</string>
+    <string name="menu_category_library">作业类别库</string>
+
 </resources>

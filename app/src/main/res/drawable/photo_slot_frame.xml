@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 拍照槽位外框：圆角矩形、2dp 灰描边、透明底 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="6dp" />
+    <stroke android:width="2dp" android:color="#9E9E9E" />
+    <solid android:color="#00000000" />
+</shape>

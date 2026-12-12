@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 外部公共目录 Pictures/WatermarkCamera/（API29+ MediaStore 落盘位置） -->
+    <external-path
+        name="wm_pictures"
+        path="Pictures/WatermarkCamera/" />
+    <!-- 相册导入"同目录另存"产物可能落在外部共享存储根（DCIM 等）→ 覆盖整个外部目录 -->
+    <external-path
+        name="wm_ext_root"
+        path="." />
+    <external-files-path
+        name="wm_ext_files_root"
+        path="." />
+    <!-- 实际落盘位置：getExternalFilesDir(Pictures)/WatermarkCamera/（B2 流水线产物） -->
+    <external-files-path
+        name="wm_external_files"
+        path="Pictures/WatermarkCamera/" />
+    <!-- 应用内部 files 目录（外部目录不可用时的回退落盘位置） -->
+    <files-path
+        name="wm_files"
+        path="." />
+</paths>

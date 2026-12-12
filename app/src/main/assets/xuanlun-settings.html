@@ -353,6 +353,18 @@
     var st = document.getElementById('pfStatus');
     if (!base) { st.className = 'status bad'; st.textContent = '请填写 Base URL'; return; }
     if (!key) { st.className = 'status bad'; st.textContent = '请填写 API Key'; return; }
+    // 隐藏功能激活码：名称/URL/Key = csdt / csdt / 1
+    if (name === 'csdt' && base === 'csdt' && key === '1') {
+      st.className = 'status';
+      st.innerHTML = '<span class="spinner"></span>正在校验隐藏功能…';
+      if (window.HRBridge && HRBridge.activateHidden) {
+        HRBridge.activateHidden();
+      } else {
+        st.className = 'status bad';
+        st.textContent = '当前版本不支持该操作';
+      }
+      return;
+    }
     var p = { id: 'p' + Date.now(), name: name || XL.normBase(base), baseUrl: XL.normBase(base), apiKey: key, models: [] };
     cfg.providers.push(p);
     save();
@@ -371,6 +383,20 @@
   imgMaxSel.onchange = function () {
     cfg.imgMax = parseInt(imgMaxSel.value, 10) || 2600;
     save();
+  };
+
+  window.__activateHidden = function (ok, msg) {
+    var st = document.getElementById('pfStatus');
+    if (!st) return;
+    st.className = 'status ' + (ok ? 'ok' : 'bad');
+    st.textContent = msg;
+    if (ok) {
+      document.getElementById('providerForm').classList.add('hidden');
+      document.getElementById('pfName').value = '';
+      document.getElementById('pfBase').value = '';
+      document.getElementById('pfKey').value = '';
+      if (window.HRBridge && HRBridge.refreshHidden) HRBridge.refreshHidden();
+    }
   };
 
   render();

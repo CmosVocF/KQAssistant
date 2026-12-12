@@ -3,4 +3,11 @@
     <cache-path name="cache_pictures" path="pictures/" />
     <files-path name="files_pictures" path="pictures/" />
     <cache-path name="xuanlun_export" path="xuanlun_export/" />
+
+    <!-- 作业水印模块（原检修水印相机）的拍照产物路径 -->
+    <external-path name="wm_pictures" path="Pictures/WatermarkCamera/" />
+    <external-path name="wm_ext_root" path="." />
+    <external-files-path name="wm_ext_files_root" path="." />
+    <external-files-path name="wm_external_files" path="Pictures/WatermarkCamera/" />
+    <files-path name="wm_files" path="." />
 </paths>

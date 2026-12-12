@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <application>
+
+        <!-- 取景页：对外调起入口（DESIGN.md 第 3 节契约）+ 可独立启动 -->
+        <!-- B13 横屏方案更正（对齐原版）：页面**永远竖屏锁定**，旋转时所有组件与预览画框都不重排；
+             横屏只靠 OrientationEventListener 感知设备方向 → 水印叠加层旋转 90° + 成片 targetRotation 跟随，
+             照片输出为横图而界面不动。故不再需要 fullSensor / configChanges。 -->
+        <activity
+            android:name=".CaptureActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.WatermarkCamera">
+            <intent-filter>
+                <action android:name="com.hrpunch.watermark.action.TAKE_WATERMARK_PHOTO" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- 设置页空壳占位（B4 实现），入口=取景页左上齿轮（DESIGN 4.4） -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.WatermarkCamera" />
+
+        <!-- 地点选择页（B4b）：入口=底栏"地点"，附近位置列表 + 自定义位置，浅色主题 -->
+        <activity
+            android:name=".ui.LocationPickerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.WmPicker" />
+
+        <!-- B8b 水印编辑整页：入口=overlay 水印热区单击 / 底栏"水印"长按，白底浅色 -->
+        <activity
+            android:name=".ui.WatermarkEditActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.WmEdit" />
+
+        <!-- B1 渲染自证预览页（装真机目测用，adb am start -n <pkg>/.render.DebugPreviewActivity） -->
+        <activity
+            android:name=".render.DebugPreviewActivity"
+            android:exported="false" />
+
+        <!-- 拍照产物 content:// 授权（DESIGN.md 第 6 节）。
+             注意：资源名不允许连字符，故用 pictures_wm.xml 对应 DESIGN.md 里的 pictures-wm.xml -->
+
+    </application>
+
+</manifest>

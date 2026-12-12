@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 记录表只读预览行：cell 全部 wrap_content（match_parent 会被 AT_MOST 测量撑爆行高），
+     单元格不画边框背景，横线与列竖线由 GridLineDecoration 统一画 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <TextView android:id="@+id/tvArea" android:layout_width="0dp" android:layout_weight="14"
+        android:layout_height="wrap_content" android:minHeight="40dp"
+        android:padding="4dp" android:textSize="11sp" />
+
+    <TextView android:id="@+id/tvName" android:layout_width="0dp" android:layout_weight="18"
+        android:layout_height="wrap_content" android:minHeight="40dp"
+        android:padding="4dp" android:textSize="11sp" />
+
+    <TextView android:id="@+id/tvRequirement" android:layout_width="0dp" android:layout_weight="42"
+        android:layout_height="wrap_content" android:minHeight="40dp"
+        android:padding="4dp" android:textSize="11sp" />
+
+    <TextView android:id="@+id/tvHuYan" android:layout_width="0dp" android:layout_weight="13"
+        android:layout_height="wrap_content" android:minHeight="40dp"
+        android:padding="4dp" android:textSize="10sp" />
+
+    <TextView android:id="@+id/tvZhuanXiang" android:layout_width="0dp" android:layout_weight="13"
+        android:layout_height="wrap_content" android:minHeight="40dp"
+        android:padding="4dp" android:textSize="10sp" />
+</LinearLayout>

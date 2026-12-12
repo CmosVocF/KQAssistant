@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 表头行（无覆盖层版本，修复"表头撑满全屏挤没列表"）：
+     根 = 普通 LinearLayout，固定高度 44dp；
+     每列 cell（除最后一列）自带"仅右边框"背景 cell_border_right，定高 44dp → 5 列边框线等高对齐；
+     列权重 14/18/42/13/13 与数据行完全一致，竖线 x 与 GridLineDecoration 对齐。
+     禁止在 wrap_content 容器里放 match_parent 子 View（AT_MOST 测量会撑爆）。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="44dp"
+    android:orientation="horizontal" android:background="#E0E0E0">
+
+    <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="14"
+        android:background="@drawable/cell_border_right" android:padding="3dp" android:gravity="center"
+        android:text="检查位置" android:textStyle="bold" android:textSize="11sp" />
+    <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="18"
+        android:background="@drawable/cell_border_right" android:padding="3dp" android:gravity="center"
+        android:text="维护项目" android:textStyle="bold" android:textSize="11sp" />
+    <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="42"
+        android:background="@drawable/cell_border_right" android:padding="3dp" android:gravity="center"
+        android:text="维护内容及标准" android:textStyle="bold" android:textSize="11sp" />
+    <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="13"
+        android:background="@drawable/cell_border_right" android:padding="3dp" android:gravity="center"
+        android:text="互验" android:textStyle="bold" android:textSize="11sp" />
+    <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="13"
+        android:padding="3dp" android:gravity="center"
+        android:text="专项验" android:textStyle="bold" android:textSize="11sp" />
+</LinearLayout>
