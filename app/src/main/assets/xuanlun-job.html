@@ -208,6 +208,18 @@
   }
   var queueState = { paused: false, pausedMsg: '', tasks: [] };
 
+  function recDataEmpty(ax) {
+    var d = ax && ax.data;
+    if (!d) return true;
+    var b = d.before || {}, a = d.after || {};
+    var wheels = [b.left, b.right, a.left, a.right];
+    for (var i = 0; i < wheels.length; i++) {
+      var w = wheels[i] || {};
+      if (w.lh || w.le || w.dia || w.rt) return false;
+    }
+    return true;
+  }
+
   function applyRecognizedData(ax, r, model) {
     var before = r['加工前'] || {}, after = r['加工后'] || {};
     var recCar = s(r['车辆ID']).trim();
@@ -239,9 +251,12 @@
         var sh = j.sheets[t.section];
         if (!sh) return;
         var ax = sh.axles[t.axle] || (sh.axles[t.axle] = { dir: 'A-B', data: null });
+        var prevStatus = ax.recStatus;
         ax.recStatus = t.status;
         ax.recError = t.error || '';
-        if (t.status === 'ok' && t.data && ax.recStatus !== 'ok') applyRecognizedData(ax, t.data, t.model);
+        if (t.status === 'ok' && t.data && (prevStatus !== 'ok' || recDataEmpty(ax))) {
+          applyRecognizedData(ax, t.data, t.model);
+        }
       });
       XL.save(d);
       data = d;
