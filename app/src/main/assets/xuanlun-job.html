@@ -79,6 +79,7 @@
     return;
   }
   XL.ensureJob(job);
+  if (migratePending(job)) XL.save(data);
   var initSec = parseInt(hashParts[1], 10);
   var activeSec = (isFinite(initSec) && initSec >= 0 && initSec < job.sections.length) ? initSec : 0;
 
@@ -220,16 +221,39 @@
     return true;
   }
 
+  /** 旧版本的“识别成功但未确认”数据曾直接写入 ax.data；迁移到 pendingData，表格只显示已确认数据。 */
+  function migratePending(j) {
+    var changed = false;
+    (j.sections || []).forEach(function (sec) {
+      var sh = j.sheets[sec];
+      if (!sh) return;
+      Object.keys(sh.axles || {}).forEach(function (aid) {
+        var a = sh.axles[aid];
+        if (!a) return;
+        if (!a.confirmed && a.data && !a.pendingData) {
+          a.pendingData = { data: a.data, dir: a.dir || 'A-B', model: a.recModel || '' };
+          a.data = null;
+          if (!a.recStatus) a.recStatus = 'ok';
+          changed = true;
+        }
+      });
+    });
+    return changed;
+  }
+
   function applyRecognizedData(ax, r, model) {
     var before = r['加工前'] || {}, after = r['加工后'] || {};
     var recCar = s(r['车辆ID']).trim();
     if (!/^\d{6}$/.test(recCar)) recCar = '';
-    ax.data = {
-      axleId: s(r['轮对ID']), carId: recCar, date: s(r['加工日期']),
-      before: { left: normWheel(before['左轮']), right: normWheel(before['右轮']) },
-      after: { left: normWheel(after['左轮']), right: normWheel(after['右轮']) }
+    ax.pendingData = {
+      data: {
+        axleId: s(r['轮对ID']), carId: recCar, date: s(r['加工日期']),
+        before: { left: normWheel(before['左轮']), right: normWheel(before['右轮']) },
+        after: { left: normWheel(after['左轮']), right: normWheel(after['右轮']) }
+      },
+      dir: (s(r['车辆方向']) === '1') ? 'B-A' : 'A-B',
+      model: model || ''
     };
-    ax.dir = (s(r['车辆方向']) === '1') ? 'B-A' : 'A-B';
     ax.recStatus = 'ok';
     ax.recModel = model || '';
     ax.recError = '';
@@ -254,7 +278,7 @@
         var prevStatus = ax.recStatus;
         ax.recStatus = t.status;
         ax.recError = t.error || '';
-        if (t.status === 'ok' && t.data && (prevStatus !== 'ok' || recDataEmpty(ax))) {
+        if (t.status === 'ok' && t.data && !ax.confirmed && (prevStatus !== 'ok' || recDataEmpty(ax))) {
           applyRecognizedData(ax, t.data, t.model);
         }
       });

@@ -122,11 +122,18 @@
   XL.ensureJob(job);
   var sh = job.sheets[sec];
   var ax = sh.axles[axleId] || (sh.axles[axleId] = { dir: 'A-B', data: null });
-  var d = ax.data || {};
+  // 旧版本未确认的识别结果曾写在 ax.data：迁移到 pendingData
+  if (!ax.confirmed && ax.data && !ax.pendingData) {
+    ax.pendingData = { data: ax.data, dir: ax.dir || 'A-B', model: ax.recModel || '' };
+    ax.data = null;
+    XL.save(data);
+  }
+  var pending = (!ax.confirmed && ax.pendingData) ? ax.pendingData : null;
+  var d = pending ? (pending.data || {}) : (ax.data || {});
   var before = d.before || {}, after = d.after || {};
 
   document.getElementById('barTitle').textContent = '编辑 · ' + axleId;
-  document.getElementById('inDir').value = ax.dir || 'A-B';
+  document.getElementById('inDir').value = (pending ? pending.dir : ax.dir) || 'A-B';
   document.getElementById('inAxleId').value = d.axleId || '';
 
   function setv(id, v) { document.getElementById(id).value = (v === undefined || v === null) ? '' : v; }
@@ -143,9 +150,10 @@
 
   // ---------- 识别状态 ----------
   var banner = document.getElementById('recBanner');
-  if (ax.recStatus === 'ok') {
+  if (ax.recStatus === 'ok' || pending) {
     banner.className = 'rec-banner ok';
-    banner.textContent = '识别成功' + (ax.recModel ? '（模型：' + ax.recModel + '）' : '') + '，请核对下方数据，确认无误后点「保存」。';
+    var mdl = (pending && pending.model) || ax.recModel;
+    banner.textContent = '识别成功' + (mdl ? '（模型：' + mdl + '）' : '') + '，请核对下方数据，确认无误后点「保存」；保存后才会写入表格。';
   } else if (ax.recStatus === 'fail') {
     banner.className = 'rec-banner bad';
     banner.textContent = '识别失败：' + (ax.recError || '未知原因') + '。可手动填写，或返回后重新上传照片。';
@@ -282,6 +290,7 @@
     });
     ax.dir = dir;
     ax.data = any ? dataObj : null;
+    ax.pendingData = null;
     ax.confirmed = true;          // 用户已核对确认，作业页按钮恢复为「编辑」
     if (ax.recStatus === 'fail') ax.recStatus = 'manual';
     XL.save(data);
