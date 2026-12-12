@@ -10,6 +10,7 @@ import java.io.File
  *     xuanlun/
  *       jobs/<jobId>.json         镟轮作业元数据
  *       <jobId>/<section>/<axle>.jpg   镟轮照片
+ *       export/<name>.xlsx             镟轮导出中转
  *     works/
  *       jobs/<jobId>.json         作业水印作业元数据
  *       <jobId>/<yyyyMMdd>/<photo>.jpg  作业水印归档照片
@@ -27,6 +28,9 @@ object StoragePaths {
 
     fun xuanlunJobs(context: Context): File =
         File(xuanlunRoot(context), "jobs").apply { mkdirs() }
+
+    fun xuanlunExport(context: Context): File =
+        File(xuanlunRoot(context), "export").apply { mkdirs() }
 
     fun xuanlunJobPhotos(context: Context, jobId: String): File =
         File(xuanlunRoot(context), safeSegment(jobId)).apply { mkdirs() }

@@ -182,7 +182,8 @@ Release 复用 debug keystore，可直接安装测试。
 Android/data/com.kqassistant/files/
 ├── xuanlun/
 │   ├── jobs/<id>.json
-│   └── <id>/<section>/<axle>.jpg / <axle>_orig.jpg
+│   ├── <id>/<section>/<axle>.jpg / <axle>_orig.jpg
+│   └── export/<xlsx>
 └── works/
     ├── jobs/<id>.json
     ├── <id>/<yyyyMMdd>/<photo>.jpg

@@ -255,7 +255,7 @@ class JSBridge(
         return try {
             val clean = base64.substringAfter(",", base64)
             val bytes = android.util.Base64.decode(clean, android.util.Base64.DEFAULT)
-            val dir = java.io.File(context.cacheDir, "xuanlun_export")
+            val dir = StoragePaths.xuanlunExport(context)
             dir.mkdirs()
             val safe = (if (fileName.isBlank()) "xuanlun.xlsx" else fileName).replace(Regex("[\\\\/:*?\"<>|]"), "_")
             val f = java.io.File(dir, safe)
@@ -545,7 +545,7 @@ class JSBridge(
                     if (!f.deleteRecursively()) { /* ignore */ }
                 }
             }
-            val export = java.io.File(context.cacheDir, "xuanlun_export")
+            val export = StoragePaths.xuanlunExport(context)
             export.listFiles()?.forEach { f ->
                 freed += f.length()
                 if (!f.delete()) { /* ignore */ }
