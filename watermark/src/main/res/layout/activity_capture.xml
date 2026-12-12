@@ -25,7 +25,7 @@
             android:background="#FF000000" />
 
         <!-- 实时水印 overlay：单个自定义 View，只在水印内容变化时重绘；尺寸 = 画框尺寸 -->
-        <com.hrpunch.watermark.ui.WatermarkOverlayView
+        <com.kqassistant.watermark.ui.WatermarkOverlayView
             android:id="@+id/overlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

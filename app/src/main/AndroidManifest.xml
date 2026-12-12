@@ -27,7 +27,7 @@
     </queries>
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:largeHeap="true"
@@ -66,6 +66,7 @@
         <activity
             android:name="com.workcam.maintenance.ui.JobDetailActivity"
             android:exported="false"
+            android:label="作业水印助手"
             android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
             android:windowSoftInputMode="adjustResize" />
         <activity

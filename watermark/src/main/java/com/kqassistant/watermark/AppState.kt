@@ -1,13 +1,13 @@
-package com.hrpunch.watermark
+package com.kqassistant.watermark
 
 import android.content.Context
 import android.content.Intent
 import android.icu.text.BreakIterator
-import com.hrpunch.watermark.render.WatermarkField
-import com.hrpunch.watermark.render.WatermarkFieldKeys
-import com.hrpunch.watermark.render.WatermarkModel
-import com.hrpunch.watermark.render.WatermarkTemplates
-import com.hrpunch.watermark.ui.LocationProvider
+import com.kqassistant.watermark.render.WatermarkField
+import com.kqassistant.watermark.render.WatermarkFieldKeys
+import com.kqassistant.watermark.render.WatermarkModel
+import com.kqassistant.watermark.render.WatermarkTemplates
+import com.kqassistant.watermark.ui.LocationProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale

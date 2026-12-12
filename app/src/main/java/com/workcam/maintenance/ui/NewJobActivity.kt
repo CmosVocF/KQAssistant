@@ -13,14 +13,14 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.hrpunch.watermark.ui.LocationProvider
+import com.kqassistant.watermark.ui.LocationProvider
 import com.workcam.maintenance.data.Job
 import com.workcam.maintenance.data.JobStore
 import com.workcam.maintenance.data.WorkCategory
 import com.workcam.maintenance.data.WorkItemData
-import com.hrpunch.databinding.ActivityNewJobBinding
-import com.hrpunch.databinding.DialogCategoryPickerBinding
-import com.hrpunch.databinding.ItemCategoryPickBinding
+import com.kqassistant.databinding.ActivityNewJobBinding
+import com.kqassistant.databinding.DialogCategoryPickerBinding
+import com.kqassistant.databinding.ItemCategoryPickBinding
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -95,7 +95,7 @@ class NewJobActivity : AppCompatActivity() {
     private fun doLocate() {
         LocationProvider.request(this) { text ->
             // 定位失败会回退占位文本；失败留空策略：占位/空则不填
-            if (text.isNotBlank() && text != com.hrpunch.watermark.WatermarkCamera.PLACEHOLDER_LOCATION &&
+            if (text.isNotBlank() && text != com.kqassistant.watermark.WatermarkCamera.PLACEHOLDER_LOCATION &&
                 b.etLocation.text.isNullOrEmpty()
             ) {
                 b.etLocation.setText(text)

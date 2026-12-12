@@ -14,7 +14,7 @@
         android:padding="12dp"
         android:background="#111418" />
 
-    <com.hrpunch.CropView
+    <com.kqassistant.CropView
         android:id="@+id/cropView"
         android:layout_width="match_parent"
         android:layout_height="0dp"

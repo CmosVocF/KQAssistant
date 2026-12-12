@@ -1,4 +1,4 @@
-package com.hrpunch.watermark
+package com.kqassistant.watermark
 
 import android.Manifest
 import android.content.ContentValues
@@ -42,14 +42,14 @@ import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import com.hrpunch.watermark.databinding.ActivityCaptureBinding
-import com.hrpunch.watermark.render.WatermarkRenderer
-import com.hrpunch.watermark.render.WatermarkTemplates
-import com.hrpunch.watermark.ui.LocationPickerActivity
-import com.hrpunch.watermark.ui.LocationProvider
-import com.hrpunch.watermark.ui.TemplateDrawerSheet
-import com.hrpunch.watermark.ui.WatermarkEditActivity
-import com.hrpunch.watermark.ui.WatermarkOverlayView
+import com.kqassistant.watermark.databinding.ActivityCaptureBinding
+import com.kqassistant.watermark.render.WatermarkRenderer
+import com.kqassistant.watermark.render.WatermarkTemplates
+import com.kqassistant.watermark.ui.LocationPickerActivity
+import com.kqassistant.watermark.ui.LocationProvider
+import com.kqassistant.watermark.ui.TemplateDrawerSheet
+import com.kqassistant.watermark.ui.WatermarkEditActivity
+import com.kqassistant.watermark.ui.WatermarkOverlayView
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat

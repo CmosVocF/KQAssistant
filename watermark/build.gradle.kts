@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.hrpunch.watermark"
+    namespace = "com.kqassistant.watermark"
     compileSdk = 34
 
     defaultConfig {

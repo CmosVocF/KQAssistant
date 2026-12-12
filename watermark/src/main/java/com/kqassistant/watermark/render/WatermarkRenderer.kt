@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.render
+package com.kqassistant.watermark.render
 
 import android.content.Context
 import android.content.res.Resources
@@ -11,7 +11,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
-import com.hrpunch.watermark.R
+import com.kqassistant.watermark.R
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date

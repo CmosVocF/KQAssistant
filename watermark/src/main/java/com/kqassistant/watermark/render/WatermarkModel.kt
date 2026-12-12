@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.render
+package com.kqassistant.watermark.render
 
 /**
  * 水印数据模型（DESIGN.md 5.1 契约，签名不得擅改）。

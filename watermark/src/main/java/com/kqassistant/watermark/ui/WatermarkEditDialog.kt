@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.ui
+package com.kqassistant.watermark.ui
 
 import android.content.Context
 import android.text.InputType
@@ -6,9 +6,9 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.appcompat.app.AlertDialog
-import com.hrpunch.watermark.AppState
-import com.hrpunch.watermark.R
-import com.hrpunch.watermark.render.WatermarkTemplates
+import com.kqassistant.watermark.AppState
+import com.kqassistant.watermark.R
+import com.kqassistant.watermark.render.WatermarkTemplates
 
 /**
  * 水印编辑对话框（DESIGN.md 4.3）：标题/施工区域/施工内容/地点/备注。

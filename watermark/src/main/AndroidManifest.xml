@@ -20,7 +20,7 @@
             android:screenOrientation="portrait"
             android:theme="@style/Theme.WatermarkCamera">
             <intent-filter>
-                <action android:name="com.hrpunch.watermark.action.TAKE_WATERMARK_PHOTO" />
+                <action android:name="com.kqassistant.watermark.action.TAKE_WATERMARK_PHOTO" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

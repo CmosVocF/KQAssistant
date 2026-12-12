@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.ui
+package com.kqassistant.watermark.ui
 
 import android.content.Context
 import android.graphics.Canvas
@@ -9,9 +9,9 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import com.hrpunch.watermark.AppState
-import com.hrpunch.watermark.render.WatermarkModel
-import com.hrpunch.watermark.render.WatermarkRenderer
+import com.kqassistant.watermark.AppState
+import com.kqassistant.watermark.render.WatermarkModel
+import com.kqassistant.watermark.render.WatermarkRenderer
 
 /**
  * 实时水印 overlay（DESIGN.md 5.2 第 3/5 条）：

@@ -4,7 +4,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.workcam.maintenance.data.WorkItemData
-import com.hrpunch.databinding.ActivityTablePreviewBinding
+import com.kqassistant.databinding.ActivityTablePreviewBinding
 
 /**
  * 记录表只读预览：WebView + HTML table（TableHtml.build），浏览器原生 rowspan 真合并单元格，

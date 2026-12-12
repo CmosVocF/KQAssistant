@@ -1,4 +1,4 @@
-package com.hrpunch.watermark
+package com.kqassistant.watermark
 
 import android.app.Activity
 import android.app.AlertDialog

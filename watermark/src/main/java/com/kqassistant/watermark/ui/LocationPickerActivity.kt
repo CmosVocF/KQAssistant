@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.ui
+package com.kqassistant.watermark.ui
 
 import android.annotation.SuppressLint
 import android.location.Address
@@ -20,9 +20,9 @@ import android.widget.ListView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import com.hrpunch.watermark.AppState
-import com.hrpunch.watermark.R
-import com.hrpunch.watermark.WatermarkCamera
+import com.kqassistant.watermark.AppState
+import com.kqassistant.watermark.R
+import com.kqassistant.watermark.WatermarkCamera
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.atan2

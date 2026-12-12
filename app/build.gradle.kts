@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.hrpunch"
+    namespace = "com.kqassistant"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.hrpunch"
+        applicationId = "com.kqassistant"
         minSdk = 24
         targetSdk = 34
         versionCode = 45
-        versionName = "1.5.2-beta-2"
+        versionName = "1.5.2-beta-3"
     }
 
     signingConfigs {
@@ -43,6 +43,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     // 每个版本的 APK 文件名带版本号，避免不同测试版互相覆盖

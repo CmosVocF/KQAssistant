@@ -10,8 +10,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.workcam.maintenance.data.WorkCategory
 import com.workcam.maintenance.data.WorkItemData
-import com.hrpunch.databinding.ActivityCategoryLibraryBinding
-import com.hrpunch.databinding.ItemTwoLineBinding
+import com.kqassistant.databinding.ActivityCategoryLibraryBinding
+import com.kqassistant.databinding.ItemTwoLineBinding
 
 /** 类别库第一级：按 equipment（设备大类）分组；顶部搜索按设备名+记录表名实时过滤 */
 class CategoryLibraryActivity : AppCompatActivity() {

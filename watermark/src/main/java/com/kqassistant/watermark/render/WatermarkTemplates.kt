@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.render
+package com.kqassistant.watermark.render
 
 /** 模板 ID 注册表（DESIGN.md 5.1 契约）。 */
 object WatermarkTemplates {

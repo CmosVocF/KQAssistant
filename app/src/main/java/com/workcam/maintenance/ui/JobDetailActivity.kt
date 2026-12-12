@@ -15,14 +15,14 @@ import android.webkit.WebSettings
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import com.hrpunch.watermark.WatermarkCamera
+import com.kqassistant.watermark.WatermarkCamera
 import com.workcam.maintenance.data.Job
 import com.workcam.maintenance.data.JobStore
 import com.workcam.maintenance.data.PhotoReq
 import com.workcam.maintenance.data.PhotoSlot
 import com.workcam.maintenance.data.WorkCategory
 import com.workcam.maintenance.data.WorkItemData
-import com.hrpunch.databinding.ActivityJobDetailBinding
+import com.kqassistant.databinding.ActivityJobDetailBinding
 import com.workcam.maintenance.util.PhotosZipWriter
 import com.workcam.maintenance.util.ShareExport
 import com.workcam.maintenance.util.XlsxWriter

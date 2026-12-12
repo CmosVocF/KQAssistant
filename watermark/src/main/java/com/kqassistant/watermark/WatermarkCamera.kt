@@ -1,4 +1,4 @@
-package com.hrpunch.watermark
+package com.kqassistant.watermark
 
 import android.content.Context
 import android.content.Intent
@@ -10,7 +10,7 @@ import android.content.Intent
 object WatermarkCamera {
 
     /** 调起 Action（CaptureActivity exported intent-filter 已声明） */
-    const val ACTION_TAKE_WATERMARK_PHOTO = "com.hrpunch.watermark.action.TAKE_WATERMARK_PHOTO"
+    const val ACTION_TAKE_WATERMARK_PHOTO = "com.kqassistant.watermark.action.TAKE_WATERMARK_PHOTO"
 
     /**
      * 本模块的宿主包名。跨 App 调起时**必须**用它来寻址（`setPackage`），
@@ -18,7 +18,7 @@ object WatermarkCamera {
      * 在 KQAssistant 里调用会指向自己，抛 ActivityNotFoundException）。
      * 若把本模块以源码/AAR 内嵌进宿主，则包名变成宿主包名 —— 此时用 [buildIntentFor] 传宿主包名。
      */
-    const val TARGET_PACKAGE = "com.hrpunch.watermark"
+    const val TARGET_PACKAGE = "com.kqassistant"
 
     /** FileProvider authority 后缀（完整 authority = packageName + FILEPROVIDER_SUFFIX） */
     const val FILEPROVIDER_SUFFIX = ".fileprovider"

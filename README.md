@@ -59,7 +59,7 @@
 - 本地存储（SharedPreferences，JSON）：
   - `xuanlun_data`：作业、每节参数、每轴数据与图片路径；
   - `xuanlun_models`：服务商、模型库、当前/备选模型。
-- 图片：`/data/data/com.hrpunch/files/xuanlun/{作业}/{节}/{轴}.jpg`（增强图）与 `{轴}_orig.jpg`（原图）。
+- 图片：`/data/data/com.kqassistant/files/xuanlun/{作业}/{节}/{轴}.jpg`（增强图）与 `{轴}_orig.jpg`（原图）。
 - 空白模板：`assets/xuanlun/template.xlsx`（数据清空、公式/合并/样式保留）。
 
 ---
@@ -182,7 +182,8 @@ Release 复用 debug keystore，可直接安装测试。
 
 ## 版本与测试包
 
-- 当前版本：`1.5.2-beta-2`（新增「作业水印助手」「水印相机」「食堂餐卡」；镟轮数据与作业水印均支持删除作业连带清理照片、清理无用数据；人力资源/员工培训改为隐藏功能，需 csdt 激活）。
+- 当前版本：`1.5.2-beta-3`（包名已改为 `com.kqassistant`；新包为全新安装，旧包数据不迁移）。新增「作业水印助手」「水印相机」「食堂餐卡」；镟轮数据与作业水印均支持删除作业连带清理照片、清理无用数据；人力资源/员工培训改为隐藏功能，需 csdt 激活。
+- **包名**：`applicationId` / `namespace` / 代码包统一为 `com.kqassistant`；旧包 `com.hrpunch` 的数据不共享，需卸载重装。
 - **调试期版本规则**：反复修复/调试新功能时**不要递增 `versionCode`**，只用 `1.5.2-beta-1`、`beta-2`、`beta-3`… 区分调试包；等用户确认没有 bug、并明确要求后，才提升正式版本号（`versionCode` +1、去掉 `-beta-N`）。
 - 测试构建：`1.4.0-test001`、`test002` … 递增，`versionCode` 每次 +1；
 - APK 文件名带版本号，构建后同时复制到 `dist/`，不会互相覆盖；

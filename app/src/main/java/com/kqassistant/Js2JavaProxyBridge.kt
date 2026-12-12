@@ -1,4 +1,4 @@
-package com.hrpunch
+package com.kqassistant
 
 import android.os.Handler
 import android.os.Looper

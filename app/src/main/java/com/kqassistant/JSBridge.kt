@@ -1,4 +1,4 @@
-package com.hrpunch
+package com.kqassistant
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -15,14 +15,53 @@ class JSBridge(
     private val onRecognize: ((String) -> Unit)? = null,
     private val onLlmResult: ((String, String) -> Unit)? = null,
     private val onHiddenResult: ((Boolean) -> Unit)? = null,
-    private val onActivateHidden: ((Boolean, String) -> Unit)? = null
+    private val onActivateHidden: ((Boolean, String) -> Unit)? = null,
+    private val currentPageUrl: (() -> String?)? = null
 ) {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("hrpunch_config", Context.MODE_PRIVATE)
 
+    /** 本地引导页/本地功能页。 */
+    private fun localAllowed(): Boolean =
+        (currentPageUrl?.invoke() ?: "").startsWith("file:///android_asset/")
+
+    /** 当前页面 host（远程页面来源判断）。 */
+    private fun pageHost(): String = try {
+        android.net.Uri.parse(currentPageUrl?.invoke() ?: "").host ?: ""
+    } catch (e: Exception) {
+        ""
+    }
+
+    /** 人力资源打卡页：只放行 inject.js 需要的少量方法。 */
+    private fun hrAllowed(): Boolean =
+        localAllowed() || pageHost() == "hr-mobile.hncsmtr.com"
+
+    /** 员工培训页：只放行 autoexam.js 需要的后端请求方法。 */
+    private fun examAllowed(): Boolean =
+        localAllowed() || pageHost() == "hrt-mobile.hncsmtr.com"
+
+    private val forbiddenJson = "{\"ok\":false,\"error\":\"forbidden\"}"
+
+    /** 只允许读取/分享 App 私有 files/cache 下的文件，防路径穿越与任意文件读取。 */
+    private fun isUnderAppStorage(path: String): Boolean {
+        return try {
+            val f = java.io.File(path).canonicalFile
+            val roots = listOf(
+                context.filesDir.canonicalFile,
+                context.cacheDir.canonicalFile
+            )
+            roots.any { root ->
+                f.path == root.path || f.path.startsWith(root.path + java.io.File.separator)
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     @JavascriptInterface
     fun getPresets(): String? {
+        if (!hrAllowed()) return null
         val json = prefs.getString("presets", null)
         return if (json != null && json.isNotEmpty()) json else null
     }
@@ -30,16 +69,19 @@ class JSBridge(
 
     @JavascriptInterface
     fun savePresets(json: String) {
+        if (!hrAllowed()) return
         prefs.edit().putString("presets", json).apply()
     }
 
     @JavascriptInterface
     fun getUserAgent(): String {
+        if (!hrAllowed()) return ""
         return prefs.getString("web_ua", "") ?: ""
     }
 
     @JavascriptInterface
     fun setUserAgent(ua: String) {
+        if (!hrAllowed()) return
         prefs.edit().putString("web_ua", ua).apply()
         onUaChanged?.invoke(ua)
     }
@@ -51,28 +93,33 @@ class JSBridge(
 
     @JavascriptInterface
     fun startRealLocation() {
+        if (!hrAllowed()) return
         locationHelper?.start(null)
     }
 
     @JavascriptInterface
     fun stopRealLocation() {
+        if (!hrAllowed()) return
         locationHelper?.stop()
     }
 
     /** App 原生持久化后端地址：不随页面 http/https 不同源切换而丢失（autoexam 面板用）。 */
     @JavascriptInterface
     fun getApiUrl(): String? {
+        if (!examAllowed()) return null
         return prefs.getString("backend_api_url", null)
     }
 
     @JavascriptInterface
     fun setApiUrl(url: String) {
+        if (!examAllowed()) return
         prefs.edit().putString("backend_api_url", (url ?: "").trim()).apply()
     }
 
     /** 本地引导页调用：切换到 'hr' / 'exam' / 'home' / 'xuanlun' / 'xuanlun-settings'。 */
     @JavascriptInterface
     fun openSite(site: String) {
+        if (!localAllowed()) return
         onOpenSite?.invoke(site)
     }
 
@@ -81,22 +128,26 @@ class JSBridge(
     /** 镟轮数据：作业与填表数据（JSON 字符串）。 */
     @JavascriptInterface
     fun getXuanlunData(): String? {
+        if (!localAllowed()) return null
         return prefs.getString("xuanlun_data", null)
     }
 
     @JavascriptInterface
     fun setXuanlunData(json: String) {
+        if (!localAllowed()) return
         prefs.edit().putString("xuanlun_data", (json ?: "")).apply()
     }
 
     /** 镟轮数据：模型配置（服务商 / 模型库 / 当前与备选模型，JSON 字符串）。 */
     @JavascriptInterface
     fun getXuanlunModels(): String? {
+        if (!localAllowed()) return null
         return prefs.getString("xuanlun_models", null)
     }
 
     @JavascriptInterface
     fun setXuanlunModels(json: String) {
+        if (!localAllowed()) return
         prefs.edit().putString("xuanlun_models", (json ?: "")).apply()
     }
 
@@ -107,12 +158,14 @@ class JSBridge(
      */
     @JavascriptInterface
     fun llmRequest(url: String, method: String, body: String, apiKey: String): String {
+        if (!localAllowed()) return forbiddenJson
         return llmRequestInternal(url, method, body, apiKey)
     }
 
     /** 异步版本：结果通过 window.__llmResult(callbackId, json) 回调，避免阻塞网页。 */
     @JavascriptInterface
     fun llmRequestAsync(url: String, method: String, body: String, apiKey: String, callbackId: String) {
+        if (!localAllowed()) return
         Thread {
             val res = llmRequestInternal(url, method, body, apiKey)
             onLlmResult?.invoke(callbackId, res)
@@ -154,6 +207,7 @@ class JSBridge(
      */
     @JavascriptInterface
     fun xuanlunPickImage(requestJson: String) {
+        if (!localAllowed()) return
         onPickImage?.invoke(requestJson)
     }
 
@@ -164,12 +218,15 @@ class JSBridge(
      */
     @JavascriptInterface
     fun xuanlunRecognize(requestJson: String) {
+        if (!localAllowed()) return
         onRecognize?.invoke(requestJson)
     }
 
     /** 读取已保存的图片为 dataUrl（供编辑页预览）。 */
     @JavascriptInterface
     fun xuanlunImageData(path: String): String {
+        if (!localAllowed()) return forbiddenJson
+        if (!isUnderAppStorage(path)) return "{\"ok\":false,\"error\":\"path forbidden\"}"
         return try {
             val f = java.io.File(path)
             if (!f.exists()) {
@@ -186,6 +243,7 @@ class JSBridge(
     /** 读取空白 xlsx 模板（base64），供网页用 ExcelJS 填表。 */
     @JavascriptInterface
     fun xuanlunTemplate(): String {
+        if (!localAllowed()) return ""
         return try {
             val bytes = context.assets.open("xuanlun/template.xlsx").readBytes()
             android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
@@ -197,6 +255,7 @@ class JSBridge(
     /** 保存导出 xlsx（base64 内容）到缓存目录，返回文件路径。 */
     @JavascriptInterface
     fun xuanlunSaveXlsx(base64: String, fileName: String): String {
+        if (!localAllowed()) return forbiddenJson
         return try {
             val clean = base64.substringAfter(",", base64)
             val bytes = android.util.Base64.decode(clean, android.util.Base64.DEFAULT)
@@ -214,6 +273,8 @@ class JSBridge(
     /** 通过系统分享/另存为打开导出的文件。优先用 MediaStore Downloads URI（接收方能读到大小，避免 0B）。 */
     @JavascriptInterface
     fun xuanlunShareFile(path: String): String {
+        if (!localAllowed()) return forbiddenJson
+        if (!isUnderAppStorage(path)) return "{\"ok\":false,\"error\":\"path forbidden\"}"
         return try {
             val f = java.io.File(path)
             if (!f.exists()) {
@@ -339,6 +400,7 @@ class JSBridge(
      */
     @JavascriptInterface
     fun nativeApi(url: String, method: String, body: String, apiKey: String): String {
+        if (!examAllowed()) return forbiddenJson
         return try {
             val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
             conn.requestMethod = if (method.isBlank()) "GET" else method.uppercase()
@@ -371,12 +433,16 @@ class JSBridge(
     // ==================== 隐藏功能（人力资源 / 员工培训） ====================
 
     @JavascriptInterface
-    fun isHiddenEnabled(): Boolean = prefs.getBoolean("hidden_enabled", false)
+    fun isHiddenEnabled(): Boolean {
+        if (!localAllowed()) return false
+        return prefs.getBoolean("hidden_enabled", false)
+    }
 
     /** 启动/回到引导页时调用：只有已激活过才去校验远端配置。
      *  网络失败/超时（拿不到结果）保持原状态，不误关；只有明确 enabled=false 或 404 才关闭。 */
     @JavascriptInterface
     fun refreshHidden() {
+        if (!localAllowed()) return
         if (!prefs.getBoolean("hidden_enabled", false)) return
         Thread {
             val r = checkHiddenConfig()
@@ -390,6 +456,7 @@ class JSBridge(
     /** 设置页输入 csdt/csdt/1 时调用：校验远端配置，通过则开启隐藏功能。 */
     @JavascriptInterface
     fun activateHidden() {
+        if (!localAllowed()) return
         Thread {
             val on = checkHiddenConfig() == true
             if (on) prefs.edit().putBoolean("hidden_enabled", true).apply()
@@ -400,6 +467,7 @@ class JSBridge(
     /** 设置页「关闭隐藏功能」：清除本地授权，恢复未添加 csdt 的状态。 */
     @JavascriptInterface
     fun clearHidden(): Boolean {
+        if (!localAllowed()) return false
         prefs.edit().putBoolean("hidden_enabled", false).apply()
         return true
     }
@@ -446,6 +514,8 @@ class JSBridge(
     /** 删除某个作业的照片目录，返回回收字节数。 */
     @JavascriptInterface
     fun xuanlunDeleteJob(jobId: String): String {
+        if (!localAllowed()) return forbiddenJson
+        if (!Regex("^[A-Za-z0-9_-]+$").matches(jobId)) return "{\"ok\":false,\"error\":\"bad jobId\"}"
         return try {
             val dir = java.io.File(context.filesDir, "xuanlun/$jobId")
             val freed = dirSize(dir)
@@ -458,9 +528,10 @@ class JSBridge(
         }
     }
 
-    /** 清理：删除不再对应任何作业的图片目录 + 导出临时文件。 */
+    /** 清理：孤儿图片目录 + 导出临时文件 + 过期的相机缓存。 */
     @JavascriptInterface
     fun xuanlunSweep(validIdsJson: String): String {
+        if (!localAllowed()) return forbiddenJson
         return try {
             val valid = HashSet<String>()
             try {
@@ -468,11 +539,14 @@ class JSBridge(
                 for (i in 0 until arr.length()) valid.add(arr.optString(i))
             } catch (e: Exception) { /* ignore */ }
             var freed = 0L
-            val base = java.io.File(context.filesDir, "xuanlun")
-            base.listFiles()?.forEach { f ->
-                if (f.isDirectory && !valid.contains(f.name)) {
-                    freed += dirSize(f)
-                    if (!f.deleteRecursively()) { /* ignore */ }
+            // 安全保护：作业列表为空（可能 WebView 数据被清）时不删照片目录，避免误删全部
+            if (valid.isNotEmpty()) {
+                val base = java.io.File(context.filesDir, "xuanlun")
+                base.listFiles()?.forEach { f ->
+                    if (f.isDirectory && !valid.contains(f.name)) {
+                        freed += dirSize(f)
+                        if (!f.deleteRecursively()) { /* ignore */ }
+                    }
                 }
             }
             val export = java.io.File(context.cacheDir, "xuanlun_export")
@@ -480,7 +554,18 @@ class JSBridge(
                 freed += f.length()
                 if (!f.delete()) { /* ignore */ }
             }
-            JSONObject().put("ok", true).put("freed", freed).toString()
+            // 相机/图片插件临时文件：只清 30 分钟前的，避免删掉正在使用的
+            val cutoff = System.currentTimeMillis() - 30 * 60 * 1000L
+            val pics = java.io.File(context.cacheDir, "pictures")
+            pics.listFiles()?.forEach { f ->
+                if (f.isFile && f.lastModified() < cutoff) {
+                    freed += f.length()
+                    if (!f.delete()) { /* ignore */ }
+                }
+            }
+            JSONObject().put("ok", true).put("freed", freed)
+                .put("warning", if (valid.isEmpty()) "作业列表为空，已跳过照片目录清理" else "")
+                .toString()
         } catch (e: Exception) {
             JSONObject().put("ok", false).put("error", e.message ?: "").toString()
         }

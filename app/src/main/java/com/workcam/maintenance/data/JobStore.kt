@@ -108,14 +108,16 @@ object JobStore {
         try {
             val jobs = loadAll(context)
             val base = context.getExternalFilesDir(null) ?: context.filesDir
-            // archives 孤儿目录
+            // archives 孤儿目录：作业列表为空（JSON 丢失）时不清理，避免误删全部照片
             val archives = File(base, "archives")
             val dirs = archives.listFiles()?.filter { it.isDirectory } ?: emptyList()
             val prefixes = jobs.map { sanitizeName(it.workName) + "_" }
-            for (name in planArchiveSweep(dirs.map { it.name }, prefixes)) {
-                val d = File(archives, name)
-                freed += dirSize(d)
-                deleteDirQuietly(d)
+            if (jobs.isNotEmpty()) {
+                for (name in planArchiveSweep(dirs.map { it.name }, prefixes)) {
+                    val d = File(archives, name)
+                    freed += dirSize(d)
+                    deleteDirQuietly(d)
+                }
             }
             // export 中转件：同前缀只留最新
             val export = File(base, "export")
@@ -126,6 +128,14 @@ object JobStore {
                 val f = File(export, name)
                 freed += f.length()
                 if (!f.delete()) Log.w(TAG, "sweepOrphans 删 export 失败 $name")
+            }
+            // 相机/图片插件临时文件：只清 30 分钟前的
+            val cutoff = System.currentTimeMillis() - 30 * 60 * 1000L
+            File(context.cacheDir, "pictures").listFiles()?.forEach { f ->
+                if (f.isFile && f.lastModified() < cutoff) {
+                    freed += f.length()
+                    if (!f.delete()) Log.w(TAG, "sweepOrphans 删缓存照片失败 ${f.name}")
+                }
             }
             if (freed > 0)
                 Log.i(TAG, "sweepOrphans 清理完成：回收 ${freed / 1024} KB（archives孤儿=${dirs.size}个候选, export=${files.size}个候选）")

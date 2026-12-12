@@ -98,8 +98,15 @@
   function confirmDelete(job) {
     if (!confirm('删除作业 ' + job.line + '号线 · ' + job.car + '车？\n该作业已上传的照片会一起删除。')) return;
     try {
-      if (window.HRBridge && HRBridge.xuanlunDeleteJob) HRBridge.xuanlunDeleteJob(job.id);
-    } catch (e) { /* ignore */ }
+      if (!(window.HRBridge && HRBridge.xuanlunDeleteJob)) { alert('当前版本不支持删除'); return; }
+      var res = HRBridge.xuanlunDeleteJob(job.id);
+      var r = {};
+      try { r = JSON.parse(res || '{}'); } catch (e) { r = {}; }
+      if (!r.ok) { alert('删除照片失败：' + (r.error || '未知错误') + '\n请稍后重试'); return; }
+    } catch (e) {
+      alert('删除照片失败：' + (e && e.message ? e.message : e));
+      return;
+    }
     data.jobs = data.jobs.filter(function (j) { return j.id !== job.id; });
     XL.save(data);
     render();
@@ -113,13 +120,16 @@
   };
   document.getElementById('btnSweep').onclick = function () {
     document.getElementById('moreModal').classList.add('hidden');
-    if (!confirm('清理无用数据？\n· 已删除作业残留的照片\n· 导出临时文件\n\n不会影响现存作业的照片。')) return;
+    if (!confirm('清理无用数据？\n· 已删除作业残留的照片\n· 导出临时文件\n· 30 分钟前的相机缓存\n\n不会影响现存作业的照片。')) return;
     try {
       if (!(window.HRBridge && HRBridge.xuanlunSweep)) { alert('当前版本不支持清理'); return; }
       var ids = data.jobs.map(function (j) { return j.id; });
       var r = JSON.parse(HRBridge.xuanlunSweep(JSON.stringify(ids)));
-      if (r && r.ok) alert('已清理，回收 ' + fmtBytes(r.freed));
-      else alert('清理失败：' + ((r && r.error) || '未知错误'));
+      if (r && r.ok) {
+        var msg = '已清理，回收 ' + fmtBytes(r.freed);
+        if (r.warning) msg += '\n' + r.warning;
+        alert(msg);
+      } else alert('清理失败：' + ((r && r.error) || '未知错误'));
     } catch (e) {
       alert('清理失败：' + (e && e.message ? e.message : e));
     }

@@ -1,4 +1,4 @@
-package com.hrpunch.watermark
+package com.kqassistant.watermark
 
 import android.content.Context
 import android.content.Intent
@@ -15,8 +15,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
-import com.hrpunch.watermark.render.WatermarkTemplates
-import com.hrpunch.watermark.ui.WatermarkEditDialog
+import com.kqassistant.watermark.render.WatermarkTemplates
+import com.kqassistant.watermark.ui.WatermarkEditDialog
 
 /**
  * 设置页（DESIGN.md 4.4）：字段默认值 / 显示星期 / 24 小时制 / 定位开关 / 默认模板。

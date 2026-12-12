@@ -13,6 +13,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "HRPunch"
+rootProject.name = "KQAssistant"
 include(":app")
 include(":watermark")

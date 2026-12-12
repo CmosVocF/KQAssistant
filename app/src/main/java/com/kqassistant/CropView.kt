@@ -1,4 +1,4 @@
-package com.hrpunch
+package com.kqassistant
 
 import android.content.Context
 import android.graphics.Bitmap

@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.ui
+package com.kqassistant.watermark.ui
 
 import android.os.Build
 import android.os.Bundle
@@ -18,11 +18,11 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import com.hrpunch.watermark.AppState
-import com.hrpunch.watermark.R
-import com.hrpunch.watermark.WatermarkCamera
-import com.hrpunch.watermark.render.WatermarkFieldKeys
-import com.hrpunch.watermark.render.WatermarkTemplates
+import com.kqassistant.watermark.AppState
+import com.kqassistant.watermark.R
+import com.kqassistant.watermark.WatermarkCamera
+import com.kqassistant.watermark.render.WatermarkFieldKeys
+import com.kqassistant.watermark.render.WatermarkTemplates
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date

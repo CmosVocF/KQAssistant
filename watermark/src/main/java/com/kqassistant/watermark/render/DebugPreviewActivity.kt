@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.render
+package com.kqassistant.watermark.render
 
 import android.app.Activity
 import android.graphics.Bitmap

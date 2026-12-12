@@ -1,4 +1,4 @@
-package com.hrpunch
+package com.kqassistant
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -48,11 +48,12 @@ class MainActivity : AppCompatActivity() {
     private val REQ_XL_CAM_PERM = 1004
     private var xlPickRequest: String? = null
     private var xlCameraUri: android.net.Uri? = null
+    @Volatile private var currentPageUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 开启 WebView 远程调试，方便 Chrome DevTools 检查控制台和网络
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {
+        // 仅 debug 包开启 WebView 远程调试，release 包不暴露
+        if (BuildConfig.DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
         setContentView(R.layout.activity_main)
@@ -169,7 +170,8 @@ class MainActivity : AppCompatActivity() {
                             org.json.JSONObject.quote(msg) + ")", null
                     )
                 }
-            }
+            },
+            currentPageUrl = { currentPageUrl }
         ), "HRBridge")
 
         // 注册 KK 原生桥接 __js2java_proxy，处理 gps 定位插件和图片插件
@@ -179,13 +181,20 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                currentPageUrl = url
                 applyOrientationFor(url)
                 injectScript(url)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                if (!url.isNullOrEmpty()) currentPageUrl = url
                 injectScript(url)
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                if (!url.isNullOrEmpty()) currentPageUrl = url
             }
 
             override fun shouldOverrideUrlLoading(
@@ -271,10 +280,10 @@ class MainActivity : AppCompatActivity() {
                 Intent(this, com.workcam.maintenance.ui.MainActivity::class.java)
             )
             "watermark-camera" -> startActivity(
-                Intent(this, com.hrpunch.watermark.CaptureActivity::class.java)
+                Intent(this, com.kqassistant.watermark.CaptureActivity::class.java)
                     .putExtra(
-                        com.hrpunch.watermark.WatermarkCamera.EXTRA_TEMPLATE,
-                        com.hrpunch.watermark.WatermarkCamera.TEMPLATE_CLASSIC_TIME_LOCATION
+                        com.kqassistant.watermark.WatermarkCamera.EXTRA_TEMPLATE,
+                        com.kqassistant.watermark.WatermarkCamera.TEMPLATE_CLASSIC_TIME_LOCATION
                     )
             )
         }
@@ -365,6 +374,18 @@ JSON 格式：
 5. 只输出 JSON。
 """.trimIndent()
 
+    private fun isUnderAppStorage(path: String): Boolean {
+        return try {
+            val f = java.io.File(path).canonicalFile
+            val roots = listOf(filesDir.canonicalFile, cacheDir.canonicalFile)
+            roots.any { root ->
+                f.path == root.path || f.path.startsWith(root.path + java.io.File.separator)
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun xuanlunRecognizeAsync(requestJson: String) {
         android.widget.Toast.makeText(this, "正在识别，请稍候…", android.widget.Toast.LENGTH_SHORT).show()
         val delivered = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -389,6 +410,7 @@ JSON 格式：
             try {
                 val req = org.json.JSONObject(requestJson)
                 val imagePath = req.optString("imagePath")
+                if (!isUnderAppStorage(imagePath)) throw IllegalStateException("图片路径非法")
                 out.put("axle", req.optString("axle"))
                 out.put("section", req.optString("section"))
                 out.put("jobId", req.optString("jobId"))

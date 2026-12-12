@@ -1,4 +1,4 @@
-package com.hrpunch
+package com.kqassistant
 
 import android.app.Activity
 import android.content.Intent

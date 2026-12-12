@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.ui
+package com.kqassistant.watermark.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -13,7 +13,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
-import com.hrpunch.watermark.WatermarkCamera
+import com.kqassistant.watermark.WatermarkCamera
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors

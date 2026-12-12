@@ -1,4 +1,4 @@
-package com.hrpunch
+package com.kqassistant
 
 import android.Manifest
 import android.annotation.SuppressLint

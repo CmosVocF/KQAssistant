@@ -10,12 +10,12 @@ import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.hrpunch.R
+import com.kqassistant.R
 import com.workcam.maintenance.data.Job
 import com.workcam.maintenance.data.JobStore
 import com.workcam.maintenance.data.WorkItemData
-import com.hrpunch.databinding.ActivityWorkcamMainBinding
-import com.hrpunch.databinding.ItemJobBinding
+import com.kqassistant.databinding.ActivityWorkcamMainBinding
+import com.kqassistant.databinding.ItemJobBinding
 
 /** 作业实例列表主页 */
 class MainActivity : AppCompatActivity() {
@@ -75,7 +75,8 @@ class MainActivity : AppCompatActivity() {
             .setTitle("清理无用数据")
             .setMessage("清理以下内容：\n" +
                 "· 已删除作业残留的照片归档目录\n" +
-                "· 旧的导出中转文件（同表只留最新一份）\n\n" +
+                "· 旧的导出中转文件（同表只留最新一份）\n" +
+                "· 30 分钟前的相机缓存\n\n" +
                 "不会影响：现存作业的照片、系统相册 Pictures/WatermarkCamera 里的备份。")
             .setPositiveButton("清理") { _, _ ->
                 android.widget.Toast.makeText(this, "正在清理…", android.widget.Toast.LENGTH_SHORT).show()

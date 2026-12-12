@@ -1,4 +1,4 @@
-package com.hrpunch.watermark.ui
+package com.kqassistant.watermark.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
@@ -21,10 +21,10 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.hrpunch.watermark.R
-import com.hrpunch.watermark.render.WatermarkModel
-import com.hrpunch.watermark.render.WatermarkRenderer
-import com.hrpunch.watermark.render.WatermarkTemplates
+import com.kqassistant.watermark.R
+import com.kqassistant.watermark.render.WatermarkModel
+import com.kqassistant.watermark.render.WatermarkRenderer
+import com.kqassistant.watermark.render.WatermarkTemplates
 
 /**
  * 模板选择抽屉（DESIGN.md 4.2 / 截图2）。
