@@ -33,6 +33,33 @@ import java.io.FileOutputStream
 object ShareExport {
 
     private const val TAG = "ShareExport"
+    private const val SHARE_TEMP_DIR = "Pictures/KQShareTemp"
+
+    /** 清理旧的分享临时图（>1 小时），避免临时分享副本长期堆积。 */
+    @SuppressLint("InlinedApi", "MissingPermission")
+    private fun purgeOldImageTemp(activity: Activity) {
+        try {
+            val cr = activity.contentResolver
+            val cutoff = System.currentTimeMillis() / 1000 - 3600
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cr.delete(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DATE_ADDED} < ?",
+                    arrayOf(SHARE_TEMP_DIR + "/", cutoff.toString())
+                )
+            } else {
+                val dir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                    "KQShareTemp"
+                )
+                dir.listFiles()?.forEach { f ->
+                    if (f.isFile && f.lastModified() < System.currentTimeMillis() - 3600_000L) f.delete()
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "清理分享临时图失败（忽略）", t)
+        }
+    }
 
     /**
      * 把 file 拷贝进系统 Download 目录并以 displayName/mime 登记，返回可分享的 content uri。
@@ -274,6 +301,7 @@ object ShareExport {
     fun shareFromImages(
         activity: Activity, file: File, displayName: String, mime: String, failReason: StringBuilder? = null
     ): Uri? {
+        purgeOldImageTemp(activity)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             copyViaMediaStoreImages(activity, file, displayName, mime)
         else
@@ -287,7 +315,7 @@ object ShareExport {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/WatermarkCamera")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, SHARE_TEMP_DIR)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -325,7 +353,7 @@ object ShareExport {
         try {
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                "WatermarkCamera"
+                "KQShareTemp"
             ).apply { mkdirs() }
             var target = File(dir, displayName)
             if (target.exists()) {

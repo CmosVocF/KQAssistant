@@ -99,6 +99,7 @@
     if (!confirm('删除作业 ' + job.line + '号线 · ' + job.car + '车？\n该作业已上传的照片会一起删除。')) return;
     try {
       if (!(window.HRBridge && HRBridge.xuanlunDeleteJob)) { alert('当前版本不支持删除'); return; }
+      if (HRBridge.xuanlunQueueRemoveJob) HRBridge.xuanlunQueueRemoveJob(job.id);
       var res = HRBridge.xuanlunDeleteJob(job.id);
       var r = {};
       try { r = JSON.parse(res || '{}'); } catch (e) { r = {}; }
@@ -120,7 +121,11 @@
   };
   document.getElementById('btnSweep').onclick = function () {
     document.getElementById('moreModal').classList.add('hidden');
-    if (!confirm('清理无用数据？\n· 已删除作业残留的照片\n· 导出临时文件\n· 30 分钟前的相机缓存\n\n不会影响现存作业的照片。')) return;
+    var msg = '清理无用数据？\n· 已删除作业残留的照片\n· 导出临时文件\n· 30 分钟前的相机缓存\n\n不会影响现存作业的照片。';
+    if (!data.jobs.length) {
+      msg += '\n\n当前作业列表为空：将删除所有镟轮照片目录（如历史作业数据已丢失，照片也会被删除）。';
+    }
+    if (!confirm(msg)) return;
     try {
       if (!(window.HRBridge && HRBridge.xuanlunSweep)) { alert('当前版本不支持清理'); return; }
       var ids = data.jobs.map(function (j) { return j.id; });

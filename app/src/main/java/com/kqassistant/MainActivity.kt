@@ -68,6 +68,20 @@ class MainActivity : AppCompatActivity() {
 
         setupWebView()
 
+        XuanlunQueue.init(
+            this,
+            processor = { req -> xuanlunRecognizeBlocking(req) },
+            onUpdate = {
+                runOnUiThread {
+                    if (currentPageUrl?.contains("xuanlun-job.html") == true) {
+                        webView.evaluateJavascript(
+                            "window.__xuanlunQueueUpdate && window.__xuanlunQueueUpdate()", null
+                        )
+                    }
+                }
+            }
+        )
+
         // 接受并持久化 Cookie：两个系统共用同一套 SSO 登录 Cookie，
         // 退出 App 再进入时尽量保持登录态。
         CookieManager.getInstance().setAcceptCookie(true)
@@ -387,78 +401,60 @@ JSON 格式：
     }
 
     private fun xuanlunRecognizeAsync(requestJson: String) {
-        android.widget.Toast.makeText(this, "正在识别，请稍候…", android.widget.Toast.LENGTH_SHORT).show()
-        val delivered = java.util.concurrent.atomic.AtomicBoolean(false)
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        fun deliverOnce(o: org.json.JSONObject) {
-            if (delivered.compareAndSet(false, true)) {
-                runOnUiThread {
-                    val msg = if (o.optBoolean("ok")) "识别完成" else "识别失败：" + o.optString("error")
-                    android.widget.Toast.makeText(this, msg.take(120), android.widget.Toast.LENGTH_SHORT).show()
-                }
-                deliverXuanlunRecognized(o)
-            }
-        }
-        // 兜底：210 秒无结果则返回超时错误，避免界面一直"识别中"
-        val watchdog = Runnable {
-            deliverOnce(org.json.JSONObject().put("ok", false).put("error", "识别超时（模型长时间无返回）"))
-        }
-        handler.postDelayed(watchdog, 210_000)
+        // 只入队，实际处理在 XuanlunQueue 的原生单线程里；页面切换/刷新不会丢任务
+        XuanlunQueue.enqueue(this, requestJson)
+    }
 
-        Thread {
-            val out = org.json.JSONObject()
-            try {
-                val req = org.json.JSONObject(requestJson)
-                val imagePath = req.optString("imagePath")
-                if (!isUnderAppStorage(imagePath)) throw IllegalStateException("图片路径非法")
-                out.put("axle", req.optString("axle"))
-                out.put("section", req.optString("section"))
-                out.put("jobId", req.optString("jobId"))
+    /** 同步识别一条任务，供原生队列工作线程调用。 */
+    private fun xuanlunRecognizeBlocking(requestJson: String): org.json.JSONObject {
+        val out = org.json.JSONObject()
+        try {
+            val req = org.json.JSONObject(requestJson)
+            val imagePath = req.optString("imagePath")
+            if (!isUnderAppStorage(imagePath)) throw IllegalStateException("图片路径非法")
+            out.put("axle", req.optString("axle"))
+            out.put("section", req.optString("section"))
+            out.put("jobId", req.optString("jobId"))
 
-                val cfg = try {
-                    org.json.JSONObject(prefs.getString("xuanlun_models", "{}"))
-                } catch (e: Exception) { org.json.JSONObject() }
-                val candidates = buildXlCandidates(cfg)
-                if (candidates.isEmpty()) throw IllegalStateException("未配置模型：请先在启动页 ⚙ 中添加服务商与可用模型")
+            val cfg = try {
+                org.json.JSONObject(prefs.getString("xuanlun_models", "{}"))
+            } catch (e: Exception) { org.json.JSONObject() }
+            val candidates = buildXlCandidates(cfg)
+            if (candidates.isEmpty()) throw IllegalStateException("未配置模型：请先在启动页 ⚙ 中添加服务商与可用模型")
 
-                val file = java.io.File(imagePath)
-                if (!file.exists()) throw IllegalStateException("图片不存在：" + imagePath)
-                val b64 = android.util.Base64.encodeToString(file.readBytes(), android.util.Base64.NO_WRAP)
-                val dataUrl = "data:image/jpeg;base64,$b64"
+            val file = java.io.File(imagePath)
+            if (!file.exists()) throw IllegalStateException("图片不存在：" + imagePath)
+            val b64 = android.util.Base64.encodeToString(file.readBytes(), android.util.Base64.NO_WRAP)
+            val dataUrl = "data:image/jpeg;base64,$b64"
 
-                var lastError = ""
-                val started = System.currentTimeMillis()
-                for (c in candidates) {
-                    val reasoning = c.optString("reasoning")
-                    val attempts = if (reasoning.isNotEmpty()) listOf(reasoning, "") else listOf("")
-                    for (r in attempts) {
-                        if (System.currentTimeMillis() - started > 180_000) {
-                            lastError = "总耗时超过 180 秒，已停止重试"
-                            break
-                        }
-                        try {
-                            val parsed = xlChatOnce(c, dataUrl, r)
-                            out.put("ok", true).put("data", parsed).put("model", c.optString("model"))
-                            return@Thread
-                        } catch (e: Exception) {
-                            lastError = "[" + c.optString("model") + "] " + (e.message ?: "识别失败")
-                        }
+            var lastError = ""
+            val started = System.currentTimeMillis()
+            for (c in candidates) {
+                val reasoning = c.optString("reasoning")
+                val attempts = if (reasoning.isNotEmpty()) listOf(reasoning, "") else listOf("")
+                for (r in attempts) {
+                    if (System.currentTimeMillis() - started > 180_000) {
+                        lastError = "总耗时超过 180 秒，已停止重试"
+                        break
                     }
-                    if (System.currentTimeMillis() - started > 180_000) break
+                    try {
+                        val parsed = xlChatOnce(c, dataUrl, r)
+                        out.put("ok", true).put("data", parsed).put("model", c.optString("model"))
+                        return out
+                    } catch (e: Exception) {
+                        lastError = "[" + c.optString("model") + "] " + (e.message ?: "识别失败")
+                    }
                 }
-                out.put("ok", false).put("error", lastError +
-                    "\n请检查模型设置（当前/备选模型、Base URL、API Key）")
-            } catch (t: Throwable) {
-                try {
-                    out.put("ok", false).put("error", "识别异常：" + (t.message ?: t.javaClass.simpleName))
-                } catch (e2: Exception) {
-                    /* ignore */
-                }
-            } finally {
-                handler.removeCallbacks(watchdog)
-                deliverOnce(out)
+                if (System.currentTimeMillis() - started > 180_000) break
             }
-        }.start()
+            out.put("ok", false).put("error", lastError +
+                "\n请检查模型设置（当前/备选模型、Base URL、API Key）")
+        } catch (t: Throwable) {
+            try {
+                out.put("ok", false).put("error", "识别异常：" + (t.message ?: t.javaClass.simpleName))
+            } catch (e2: Exception) { }
+        }
+        return out
     }
 
     private fun xlChatOnce(c: org.json.JSONObject, dataUrl: String, reasoning: String): org.json.JSONObject {
@@ -668,8 +664,6 @@ JSON 格式：
             dir.mkdirs()
             val orig = java.io.File(dir, "${axle}_orig.jpg")
             java.io.FileOutputStream(orig).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-            // 记录“曾经有过作业”，用于清理时区分「全新安装」和「作业数据丢失」
-            prefs.edit().putBoolean("xuanlun_ever_had_jobs", true).apply()
             bmp.recycle()
             val out = java.io.File(dir, "$axle.jpg")
             // 进入透视校正页（拖动四角确认）

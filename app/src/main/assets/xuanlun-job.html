@@ -206,92 +206,98 @@
     if (err !== undefined && err !== null) ax.recError = err;
     XL.save(data);
   }
-  var recQueue = [];
-  var recRunning = null;
-  var recPaused = false;
-  var recPausedMsg = '';
+  var queueState = { paused: false, pausedMsg: '', tasks: [] };
 
-  function findQueued(secId, aid) {
-    for (var i = 0; i < recQueue.length; i++) {
-      if (recQueue[i].secId === secId && recQueue[i].aid === aid) return i;
-    }
-    return -1;
+  function applyRecognizedData(ax, r, model) {
+    var before = r['加工前'] || {}, after = r['加工后'] || {};
+    var recCar = s(r['车辆ID']).trim();
+    if (!/^\d{6}$/.test(recCar)) recCar = '';
+    ax.data = {
+      axleId: s(r['轮对ID']), carId: recCar, date: s(r['加工日期']),
+      before: { left: normWheel(before['左轮']), right: normWheel(before['右轮']) },
+      after: { left: normWheel(after['左轮']), right: normWheel(after['右轮']) }
+    };
+    ax.dir = (s(r['车辆方向']) === '1') ? 'B-A' : 'A-B';
+    ax.recStatus = 'ok';
+    ax.recModel = model || '';
+    ax.recError = '';
+    ax.confirmed = false;
   }
-  function enqueueRecognize(secId, aid, imagePath, front) {
+
+  /** 从原生队列拉取状态/结果，页面加载、切回、收到通知时都调用。 */
+  function applyNativeQueue() {
+    if (!(window.HRBridge && HRBridge.xuanlunQueueSnapshot)) return;
+    var snap;
+    try { snap = JSON.parse(HRBridge.xuanlunQueueSnapshot() || '{}'); } catch (e) { return; }
+    queueState = snap || { paused: false, pausedMsg: '', tasks: [] };
+    try {
+      var d = XL.load();
+      (queueState.tasks || []).forEach(function (t) {
+        var j = XL.getJob(d, t.jobId);
+        if (!j) return;
+        XL.ensureJob(j);
+        var sh = j.sheets[t.section];
+        if (!sh) return;
+        var ax = sh.axles[t.axle] || (sh.axles[t.axle] = { dir: 'A-B', data: null });
+        ax.recStatus = t.status;
+        ax.recError = t.error || '';
+        if (t.status === 'ok' && t.data && ax.recStatus !== 'ok') applyRecognizedData(ax, t.data, t.model);
+      });
+      XL.save(d);
+      data = d;
+      job = XL.getJob(d, jobId) || job;
+    } catch (e) { /* ignore */ }
+    render();
+    renderTasks();
+  }
+
+  function enqueueRecognize(secId, aid, imagePath) {
     if (!(window.HRBridge && HRBridge.xuanlunRecognize)) {
       setRecStatus(secId, aid, 'fail', '当前版本未提供识别接口');
       render();
       return;
     }
-    if (recRunning && recRunning.secId === secId && recRunning.aid === aid) return;
-    if (findQueued(secId, aid) >= 0) return;
-    var sh = job.sheets[secId];
-    var ax = sh && sh.axles && sh.axles[aid];
-    if (!ax) return;
-    if (recPaused) { recPaused = false; recPausedMsg = ''; }
-    ax.recStatus = 'queued'; ax.recError = '';
-    XL.save(data);
-    var task = { secId: secId, aid: aid, path: imagePath, timer: null };
-    if (front) recQueue.unshift(task); else recQueue.push(task);
-    render();
-    renderTasks();
-    pumpQueue();
-  }
-  function pumpQueue() {
-    if (recRunning || recPaused || !recQueue.length) return;
-    var t = recQueue.shift();
-    recRunning = t;
-    t.timer = setTimeout(function () {
-      if (recRunning !== t) return;
-      failRunning('识别超时（模型 240 秒无返回）');
-    }, 240000);
-    var sh = job.sheets[t.secId];
-    var ax = sh && sh.axles && sh.axles[t.aid];
-    if (ax) { ax.recStatus = 'pending'; ax.recError = ''; XL.save(data); }
+    setRecStatus(secId, aid, 'queued', '');
     render();
     renderTasks();
     try {
       HRBridge.xuanlunRecognize(JSON.stringify({
-        jobId: jobId, section: t.secId, axle: t.aid, imagePath: t.path
+        jobId: jobId, section: secId, axle: aid, imagePath: imagePath
       }));
     } catch (e) {
-      failRunning('识别调用失败：' + (e && e.message ? e.message : e));
+      setRecStatus(secId, aid, 'fail', '识别调用失败：' + (e && e.message ? e.message : e));
+      render();
     }
-  }
-  function clearRunning(t) {
-    if (t && t.timer) { clearTimeout(t.timer); t.timer = null; }
-  }
-  function failRunning(msg) {
-    var t = recRunning;
-    if (!t) return;
-    clearRunning(t);
-    recRunning = null;
-    setRecStatus(t.secId, t.aid, 'fail', msg);
-    recPaused = true;
-    recPausedMsg = msg;
-    render();
-    renderTasks();
+    applyNativeQueue();
   }
   function renderTasks() {
     var list = document.getElementById('taskList');
     if (!list) return;
     list.innerHTML = '';
-    if (recRunning || recQueue.length || recPaused) {
+    var qRunning = null, qQueued = 0;
+    (queueState.tasks || []).forEach(function (t) {
+      if (t.status === 'pending') qRunning = t;
+      else if (t.status === 'queued') qQueued++;
+    });
+    if (qRunning || qQueued || queueState.paused) {
       var bar = document.createElement('div');
-      bar.className = 'qbar' + (recPaused ? ' bad' : '');
+      bar.className = 'qbar' + (queueState.paused ? ' bad' : '');
       var txt;
-      if (recPaused) {
-        txt = '队列已暂停：' + (recPausedMsg || '识别失败') + '（请检查模型设置后点「继续队列」或重试）';
-      } else if (recRunning) {
-        txt = '正在识别 ' + recRunning.aid + '；后面还有 ' + recQueue.length + ' 个等待';
+      if (queueState.paused) {
+        txt = '队列已暂停：' + (queueState.pausedMsg || '识别失败') + '（请检查模型设置后点「继续队列」或重试）';
+      } else if (qRunning) {
+        txt = '正在识别 ' + qRunning.axle + '；后面还有 ' + qQueued + ' 个等待';
       } else {
-        txt = '等待处理 ' + recQueue.length + ' 个';
+        txt = '等待处理 ' + qQueued + ' 个';
       }
       bar.textContent = txt;
-      if (recPaused) {
+      if (queueState.paused) {
         var bq = document.createElement('button');
         bq.textContent = '继续队列';
-        bq.onclick = function () { recPaused = false; recPausedMsg = ''; pumpQueue(); renderTasks(); };
+        bq.onclick = function () {
+          try { if (HRBridge.xuanlunQueueResume) HRBridge.xuanlunQueueResume(); } catch (e) { /* ignore */ }
+          applyNativeQueue();
+        };
         bar.appendChild(bq);
       }
       list.appendChild(bar);
@@ -313,7 +319,7 @@
         var act = document.createElement('div'); act.className = 'tact';
         if (ax.recStatus === 'fail' && ax.imagePath) {
           var b = document.createElement('button'); b.className = 'task-retry'; b.textContent = '重试';
-          b.onclick = function () { enqueueRecognize(sec, aid, ax.imagePath, true); };
+          b.onclick = function () { try { if (HRBridge.xuanlunQueueRetry) HRBridge.xuanlunQueueRetry(jobId, sec, aid); } catch (e) { /* ignore */ } applyNativeQueue(); };
           act.appendChild(b);
         }
         head.appendChild(id); head.appendChild(st); head.appendChild(act);
@@ -492,64 +498,8 @@
     return { lh: s(w['轮缘高度']), le: s(w['轮缘厚度']), dia: s(w['直径']), rt: s(w['径向跳动量']) };
   }
 
-  window.__xuanlunRecognized = function (obj) {
-    var t = recRunning;
-    var secId = (obj && obj.section) || (t && t.secId);
-    var aid = (obj && obj.axle) || (t && t.aid);
-    var jid = (obj && obj.jobId) || jobId;
-    if (!obj || !obj.ok) {
-      var errMsg = (obj && obj.error) || '未知错误';
-      try {
-        setRecStatus(secId, aid, 'fail', errMsg);
-        if (t && t.secId === secId && t.aid === aid) {
-          clearRunning(t);
-          recRunning = null;
-          recPaused = true;
-          recPausedMsg = errMsg;
-        }
-        render();
-        renderTasks();
-      } catch (e0) { /* ignore */ }
-      return;
-    }
-    try {
-      var p = { jobId: jid, section: secId, axle: aid };
-      var d2 = XL.load();
-      var j2 = XL.getJob(d2, p.jobId);
-      if (!j2) return;
-      XL.ensureJob(j2);
-      var sh2 = j2.sheets[p.section];
-      if (!sh2) return;
-      var ax2 = sh2.axles[p.axle] || (sh2.axles[p.axle] = { dir: 'A-B', data: null });
-      var r = obj.data || {};
-      var before = r['加工前'] || {}, after = r['加工后'] || {};
-      var recCar = s(r['车辆ID']).trim();
-      if (!/^\d{6}$/.test(recCar)) recCar = '';
-      ax2.data = {
-        axleId: s(r['轮对ID']), carId: recCar, date: s(r['加工日期']),
-        before: { left: normWheel(before['左轮']), right: normWheel(before['右轮']) },
-        after: { left: normWheel(after['左轮']), right: normWheel(after['右轮']) }
-      };
-      ax2.dir = (s(r['车辆方向']) === '1') ? 'B-A' : 'A-B';
-      ax2.recStatus = 'ok';
-      ax2.recModel = obj.model || '';
-      ax2.recError = '';
-      ax2.confirmed = false;
-      XL.save(d2);
-      if (p.jobId === jobId) { data = d2; job = j2; }
-      if (t && t.secId === secId && t.aid === aid) {
-        clearRunning(t);
-        recRunning = null;
-        recPaused = false;
-        recPausedMsg = '';
-      }
-      render();
-      renderTasks();
-      pumpQueue();
-    } catch (e) {
-      /* ignore */
-    }
-  };
+  window.__xuanlunRecognized = function () { applyNativeQueue(); };
+  window.__xuanlunQueueUpdate = function () { applyNativeQueue(); };
 
   // ---------------- 任务浮窗 ----------------
   document.getElementById('btnTasks').onclick = function () {
@@ -672,12 +622,22 @@
   };
   document.getElementById('btnDelJob').onclick = function () {
     if (!confirm('删除作业「' + job.line + '号线 ' + job.car + '车」及其本机数据吗？')) return;
+    try {
+      if (window.HRBridge && HRBridge.xuanlunQueueRemoveJob) HRBridge.xuanlunQueueRemoveJob(jobId);
+      if (!(window.HRBridge && HRBridge.xuanlunDeleteJob)) { alert('当前版本不支持删除'); return; }
+      var r = JSON.parse(HRBridge.xuanlunDeleteJob(jobId) || '{}');
+      if (!r.ok) { alert('删除照片失败：' + (r.error || '未知错误')); return; }
+    } catch (e) {
+      alert('删除照片失败：' + (e && e.message ? e.message : e));
+      return;
+    }
     data.jobs = data.jobs.filter(function (j) { return j.id !== jobId; });
     XL.save(data);
     location.replace('xuanlun.html');
   };
 
   render();
+  applyNativeQueue();
 
   // 预览用：?tasks=1 时自动打开任务浮窗
   if (/[?&]tasks=1/.test(location.search)) {
@@ -689,6 +649,7 @@
     data = XL.load();
     var j2 = XL.getJob(data, jobId);
     if (j2) { job = XL.ensureJob(j2); render(); }
+    applyNativeQueue();
   });
 })();
 </script>
