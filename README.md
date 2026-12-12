@@ -182,7 +182,7 @@ Release 复用 debug keystore，可直接安装测试。
 
 ## 版本与测试包
 
-- 当前版本：`1.5.2-beta-12`（包名 `com.kqassistant`；镟轮作业元数据改为 `files/xuanlun/jobs/<id>.json` 原生存储并自动迁移旧数据）。
+- 当前版本：`1.5.2-beta-13`（包名 `com.kqassistant`；镟轮作业元数据按作业保存到 `files/xuanlun/jobs/<id>.json`，不做旧数据迁移，按全新安装处理）。
 - **包名**：`applicationId` / `namespace` / 代码包统一为 `com.kqassistant`；旧包 `com.hrpunch` 的数据不共享，需卸载重装。
 - **调试期版本规则**：反复修复/调试新功能时**不要递增 `versionCode`**，只用 `1.5.2-beta-1`、`beta-2`、`beta-3`… 区分调试包；等用户确认没有 bug、并明确要求后，才提升正式版本号（`versionCode` +1、去掉 `-beta-N`）。
 - 测试构建：`1.4.0-test001`、`test002` … 递增，`versionCode` 每次 +1；
