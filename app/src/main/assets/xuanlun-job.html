@@ -79,7 +79,6 @@
     return;
   }
   XL.ensureJob(job);
-  if (migratePending(job)) XL.save(data);
   var initSec = parseInt(hashParts[1], 10);
   var activeSec = (isFinite(initSec) && initSec >= 0 && initSec < job.sections.length) ? initSec : 0;
 
@@ -219,26 +218,6 @@
       if (w.lh || w.le || w.dia || w.rt) return false;
     }
     return true;
-  }
-
-  /** 旧版本的“识别成功但未确认”数据曾直接写入 ax.data；迁移到 pendingData，表格只显示已确认数据。 */
-  function migratePending(j) {
-    var changed = false;
-    (j.sections || []).forEach(function (sec) {
-      var sh = j.sheets[sec];
-      if (!sh) return;
-      Object.keys(sh.axles || {}).forEach(function (aid) {
-        var a = sh.axles[aid];
-        if (!a) return;
-        if (!a.confirmed && a.data && !a.pendingData) {
-          a.pendingData = { data: a.data, dir: a.dir || 'A-B', model: a.recModel || '' };
-          a.data = null;
-          if (!a.recStatus) a.recStatus = 'ok';
-          changed = true;
-        }
-      });
-    });
-    return changed;
   }
 
   function applyRecognizedData(ax, r, model) {

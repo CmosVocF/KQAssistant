@@ -122,12 +122,6 @@
   XL.ensureJob(job);
   var sh = job.sheets[sec];
   var ax = sh.axles[axleId] || (sh.axles[axleId] = { dir: 'A-B', data: null });
-  // 旧版本未确认的识别结果曾写在 ax.data：迁移到 pendingData
-  if (!ax.confirmed && ax.data && !ax.pendingData) {
-    ax.pendingData = { data: ax.data, dir: ax.dir || 'A-B', model: ax.recModel || '' };
-    ax.data = null;
-    XL.save(data);
-  }
   var pending = (!ax.confirmed && ax.pendingData) ? ax.pendingData : null;
   var d = pending ? (pending.data || {}) : (ax.data || {});
   var before = d.before || {}, after = d.after || {};
