@@ -72,6 +72,17 @@ class MainActivity : AppCompatActivity() {
 
         // 首次进入本地引导页，由用户选择进入哪个系统
         webView.loadUrl(LAUNCHER_URL)
+
+        // Android 9 及以下分享导出文件需要写外部存储权限；Android 10+ 走 MediaStore 不需要
+        if (android.os.Build.VERSION.SDK_INT <= 28 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            androidx.core.app.ActivityCompat.requestPermissions(
+                this, arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 2001
+            )
+        }
     }
 
     private fun generateUA(): String {
@@ -262,8 +273,21 @@ class MainActivity : AppCompatActivity() {
     // ==================== 镟轮数据：拍照 / 相册 ====================
 
     private val XUANLUN_PROMPT = """
-你是轨道交通轮对镟修数据识别助手。请仔细阅读这张轮对镟修测量报告照片（HEGENSCHEIDT 等设备打印），提取数据。
+你是轨道交通轮对镟修数据识别助手。照片是 HEGENSCHEIDT 等设备打印的轮对镟修测量报告，表格结构固定。
 只输出一个 JSON 对象，不要输出解释、不要用代码块。
+
+表格结构（从上到下）：
+1. 识别区：加工日期、轮对ID（形如 04B047-4）、车辆ID（6 位纯数字）、车辆方向（0=A-B，1=B-A）。
+2. 加工前测量值：先三行单值（轮对内距、轨距、轮径差）；然后表头"左侧/右侧"，其下依次为：
+   轮径、轴向窜动、径向跳动、轮缘高度、轮缘厚度、QR尺寸。
+3. 额定值（不需要输出）。
+4. 加工后测量值：与加工前完全相同的行顺序。
+
+读取规则（最重要）：
+- 逐行读取：先定位左侧标签所在的那一行，再读同一行右侧的数字；上一行的数字绝不能填到下一行。
+- "轮径"行是 8xx.xx 的直径；"轴向窜动""径向跳动"是 0.xx 的小数；"轮缘高度"约 27–31；"轮缘厚度"约 27–30；"QR尺寸"约 8–11。
+- 如果某个数字与所在行的量纲/范围明显不符（例如"直径"读到 0.08、"轮缘高度"读到 813.78），说明串行了，必须回到该行重新读取。
+- 左轮取"左侧"列，右轮取"右侧"列；轮对内距/轨距/轮径差只有单值，不要拆成左右。
 
 JSON 格式：
 {
@@ -282,13 +306,11 @@ JSON 格式：
 }
 
 要求：
-1. 逐位读取照片中的数字，特别注意区分相似的 3/8、1/7、0/8、2/7；禁止根据上下文猜测数字；
-2. 数值保留照片上的小数位数（如 29.85），不要四舍五入；轮缘高度、轮缘厚度、直径必须逐位核对，直径通常是 8xx.xx；
-3. 照片里有"加工前测量值"和"加工后测量值"两组，分别填入"加工前"/"加工后"，不要串行；
-4. "左轮"/"右轮"按照片上的左、右列读取；
-5. 任何看不清或不确定的数字填 null，不要编造；
-6. "轮对ID"是形如 04B047-4 的编号（含字母和横线）；"车辆ID"是单独一行的 6 位纯数字（如 047048），不要与"轮对ID"混淆，也不要包含字母；
-7. 只输出 JSON。
+1. 逐位读取，注意区分 3/8、1/7、0/8、2/7；任何看不清或不确定的数字填 null，禁止猜测；
+2. 加工前/加工后分别填写，不要互换；
+3. 输出前自检：加工后直径应比加工前小 3–10 mm；加工后轮缘高度应比加工前小 1–3 mm；加工后轮缘厚度应比加工前大 0–1 mm；加工后径向跳动通常 ≤0.3。若不满足，重新核对对应行后再输出；
+4. "轮对ID"含字母和横线；"车辆ID"是单独一行的 6 位纯数字，不要混淆；
+5. 只输出 JSON。
 """.trimIndent()
 
     private fun xuanlunRecognizeAsync(requestJson: String) {
@@ -500,6 +522,17 @@ JSON 格式：
     }
 
     private fun decodeSampled(uri: android.net.Uri, maxSize: Int): Bitmap {
+        // 先读 EXIF 方向：相机横向拍摄时像素常是横的、靠 EXIF 标记旋转
+        val orientation = try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                android.media.ExifInterface(input).getAttributeInt(
+                    android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_NORMAL
+                )
+            } ?: android.media.ExifInterface.ORIENTATION_NORMAL
+        } catch (e: Exception) {
+            android.media.ExifInterface.ORIENTATION_NORMAL
+        }
         val opts = android.graphics.BitmapFactory.Options()
         opts.inJustDecodeBounds = true
         contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
@@ -509,16 +542,40 @@ JSON 格式：
         while (maxDim / sample > 4000) sample *= 2
         val o2 = android.graphics.BitmapFactory.Options()
         o2.inSampleSize = sample
-        val bmp = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o2) }
+        var bmp = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o2) }
             ?: throw IllegalStateException("无法解码图片")
         val maxSide = kotlin.math.max(bmp.width, bmp.height)
-        if (maxSide <= maxSize) return bmp
-        val scale = maxSize.toFloat() / maxSide
-        val w = kotlin.math.max(1, (bmp.width * scale).toInt())
-        val h = kotlin.math.max(1, (bmp.height * scale).toInt())
-        val scaled = Bitmap.createScaledBitmap(bmp, w, h, true)
-        if (scaled !== bmp) bmp.recycle()
-        return scaled
+        if (maxSide > maxSize) {
+            val scale = maxSize.toFloat() / maxSide
+            val w = kotlin.math.max(1, (bmp.width * scale).toInt())
+            val h = kotlin.math.max(1, (bmp.height * scale).toInt())
+            val scaled = Bitmap.createScaledBitmap(bmp, w, h, true)
+            if (scaled !== bmp) bmp.recycle()
+            bmp = scaled
+        }
+        return applyExifOrientation(bmp, orientation)
+    }
+
+    /** 按 EXIF 方向把位图转正（相机横向拍摄必需）。 */
+    private fun applyExifOrientation(bmp: Bitmap, orientation: Int): Bitmap {
+        val m = android.graphics.Matrix()
+        when (orientation) {
+            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+            android.media.ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+            android.media.ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            else -> return bmp
+        }
+        return try {
+            val out = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            if (out !== bmp) bmp.recycle()
+            out
+        } catch (e: Exception) {
+            bmp
+        }
     }
 
     private fun xuanlunHandleResult(uri: android.net.Uri?) {

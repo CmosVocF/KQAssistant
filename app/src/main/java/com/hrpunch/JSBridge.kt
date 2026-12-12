@@ -209,7 +209,7 @@ class JSBridge(
         }
     }
 
-    /** 通过系统分享/另存为打开导出的 xlsx。 */
+    /** 通过系统分享/另存为打开导出的文件。优先用 MediaStore Downloads URI（接收方能读到大小，避免 0B）。 */
     @JavascriptInterface
     fun xuanlunShareFile(path: String): String {
         return try {
@@ -217,20 +217,111 @@ class JSBridge(
             if (!f.exists()) {
                 JSONObject().put("ok", false).put("error", "文件不存在").toString()
             } else {
-                val uri = androidx.core.content.FileProvider.getUriForFile(
+                val mime = mimeForName(f.name)
+                val mediaUri = shareToDownloads(f, mime)
+                val uri = mediaUri ?: androidx.core.content.FileProvider.getUriForFile(
                     context, context.packageName + ".fileprovider", f
                 )
+                if (mediaUri == null) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        android.widget.Toast.makeText(
+                            context,
+                            "已使用文件通道分享；若对方显示 0B，请检查存储权限或改用系统「文件」应用发送",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
                 val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                    type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    type = mime
                     putExtra(android.content.Intent.EXTRA_STREAM, uri)
                     putExtra(android.content.Intent.EXTRA_SUBJECT, f.name)
                     addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                context.startActivity(android.content.Intent.createChooser(i, "保存/分享 " + f.name))
-                JSONObject().put("ok", true).toString()
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    context.startActivity(android.content.Intent.createChooser(i, "保存/分享 " + f.name))
+                }
+                if (mediaUri != null) f.delete()
+                JSONObject().put("ok", true)
+                    .put("channel", if (mediaUri != null) "MediaStoreDownloads" else "FileProvider")
+                    .toString()
             }
         } catch (e: Exception) {
             JSONObject().put("ok", false).put("error", e.message ?: "").toString()
+        }
+    }
+
+    private fun mimeForName(name: String): String {
+        val n = name.lowercase()
+        return when {
+            n.endsWith(".xlsx") -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            n.endsWith(".xls") -> "application/vnd.ms-excel"
+            n.endsWith(".zip") -> "application/zip"
+            n.endsWith(".pdf") -> "application/pdf"
+            else -> "application/octet-stream"
+        }
+    }
+
+    /**
+     * 把文件写入系统 Download 并登记 MediaStore，返回 content://media/... URI。
+     * Android 10+ 走 Downloads + IS_PENDING；Android 9 及以下直写 Download 并手工登记 _data。
+     * 失败返回 null（调用方回退 FileProvider）。
+     */
+    private fun shareToDownloads(f: java.io.File, mime: String): android.net.Uri? {
+        val resolver = context.contentResolver
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, f.name)
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, mime)
+                    put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                    put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val collection = android.provider.MediaStore.Downloads.getContentUri(
+                    android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY
+                )
+                val uri = resolver.insert(collection, values) ?: return null
+                val ok = resolver.openOutputStream(uri)?.use { out ->
+                    f.inputStream().use { input ->
+                        val buf = ByteArray(8192)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                        }
+                    }
+                    true
+                } ?: false
+                if (!ok) {
+                    resolver.delete(uri, null, null)
+                    return null
+                }
+                val done = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                }
+                resolver.update(uri, done, null, null)
+                uri
+            } else {
+                val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (!granted) return null
+                val dir = android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_DOWNLOADS
+                )
+                dir.mkdirs()
+                val dest = java.io.File(dir, f.name)
+                f.inputStream().use { input -> dest.outputStream().use { out -> input.copyTo(out) } }
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Files.FileColumns.DATA, dest.absolutePath)
+                    put(android.provider.MediaStore.Files.FileColumns.DISPLAY_NAME, dest.name)
+                    put(android.provider.MediaStore.Files.FileColumns.MIME_TYPE, mime)
+                    put(android.provider.MediaStore.Files.FileColumns.SIZE, dest.length())
+                }
+                resolver.insert(android.provider.MediaStore.Files.getContentUri("external"), values)
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("XuanlunShare", "MediaStore 分享失败: " + e.message)
+            null
         }
     }
 
