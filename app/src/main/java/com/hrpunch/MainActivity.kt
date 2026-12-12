@@ -34,6 +34,10 @@ class MainActivity : AppCompatActivity() {
     private val EXAM_HOST = "hrt-mobile.hncsmtr.com"
     private val EXAM_URL = "https://hrt-mobile.hncsmtr.com:8085/mobile/ssoLogin?j_lang=zh-CN"
 
+    // 食堂餐卡：同一套 WebView / UA，不注入任何 JS；页面固定竖屏
+    private val CANTEEN_HOST = "stxf.hncsmtr.com"
+    private val CANTEEN_URL = "https://stxf.hncsmtr.com:3443/h5/#/pages/index/index"
+
     // 镟轮数据：本地页面（作业管理 / 模型设置）
     private val XUANLUN_URL = "file:///android_asset/xuanlun.html"
     private val XUANLUN_SETTINGS_URL = "file:///android_asset/xuanlun-settings.html"
@@ -175,6 +179,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                applyOrientationFor(url)
                 injectScript(url)
             }
 
@@ -258,6 +263,10 @@ class MainActivity : AppCompatActivity() {
             "xuanlun" -> webView.loadUrl(XUANLUN_URL)
             "xuanlun-settings" -> webView.loadUrl(XUANLUN_SETTINGS_URL)
             "home" -> webView.loadUrl(LAUNCHER_URL)
+            "canteen" -> {
+                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                webView.loadUrl(CANTEEN_URL)
+            }
             "workcam" -> startActivity(
                 Intent(this, com.workcam.maintenance.ui.MainActivity::class.java)
             )
@@ -268,6 +277,24 @@ class MainActivity : AppCompatActivity() {
                         com.hrpunch.watermark.WatermarkCamera.TEMPLATE_CLASSIC_TIME_LOCATION
                     )
             )
+        }
+    }
+
+    /** 食堂餐卡固定竖屏；回到已知页面（本地页/HR/考试）后恢复跟随系统旋转。
+     *  中间跳转的 SSO 等未知 host 不改方向，避免登录跳转过程中被解锁。 */
+    private fun applyOrientationFor(url: String?) {
+        val host = try {
+            android.net.Uri.parse(url ?: "").host ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+        when {
+            host == CANTEEN_HOST -> requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            host.isEmpty() || host == HR_HOST || host == EXAM_HOST -> requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            (url ?: "").startsWith("file://") -> requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 

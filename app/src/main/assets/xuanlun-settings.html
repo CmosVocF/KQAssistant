@@ -95,7 +95,7 @@
     <div class="card hidden" id="hiddenCard">
       <h3>隐藏功能（人力资源 / 员工培训）</h3>
       <div class="hint" id="hiddenState">当前：已开启</div>
-      <button class="ghost" id="btnHiddenOff" style="width:100%;margin-top:8px">关闭隐藏功能（清除 csdt 授权）</button>
+      <button class="ghost" id="btnHiddenOff" style="width:100%;margin-top:8px">关闭隐藏功能</button>
     </div>
   </main>
 
@@ -409,16 +409,18 @@
     var on = false;
     try { on = !!(window.HRBridge && HRBridge.isHiddenEnabled && HRBridge.isHiddenEnabled()); } catch (e) { /* ignore */ }
     var card = document.getElementById('hiddenCard');
-    if (card) card.style.display = on ? '' : 'none';
+    if (card) {
+      if (on) card.classList.remove('hidden');
+      else card.classList.add('hidden');
+    }
     var el = document.getElementById('hiddenState');
     if (el) el.textContent = '当前：已开启（启动时会向 kq_config 校验；断网时保持上次状态）';
   }
 
   document.getElementById('btnHiddenOff').onclick = function () {
-    if (!confirm('关闭隐藏功能？\n将清除 csdt 授权，启动页不再显示人力资源 / 员工培训。')) return;
     try { if (window.HRBridge && HRBridge.clearHidden) HRBridge.clearHidden(); } catch (e) { /* ignore */ }
     var card = document.getElementById('hiddenCard');
-    if (card) card.style.display = 'none';
+    if (card) card.classList.add('hidden');
     showFlash('已关闭隐藏功能');
   };
   refreshHiddenState();
