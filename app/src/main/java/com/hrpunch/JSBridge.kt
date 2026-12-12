@@ -411,7 +411,7 @@ class JSBridge(
                 if (code !in 200..299) { conn.disconnect(); continue }
                 val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 conn.disconnect()
-                val t = text.trim()
+                val t = text.replace("\uFEFF", "").trim()
                 if (t == "1" || t.equals("true", true)) return true
                 return try {
                     org.json.JSONObject(t).optBoolean("enabled", false)
