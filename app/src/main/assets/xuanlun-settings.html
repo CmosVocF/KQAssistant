@@ -104,6 +104,7 @@
 (function () {
   'use strict';
   var cfg = XL.loadModels();
+  (cfg.library || []).forEach(function (l) { if (!l.ctx) l.ctx = '32768'; });
   var expanded = (function () {
     try { return JSON.parse(localStorage.getItem('xuanlun_prov_expanded') || '{}') || {}; }
     catch (e) { return {}; }
@@ -217,7 +218,7 @@
       var labCtx = document.createElement('label'); labCtx.textContent = '上下文长度';
       var inCtx = document.createElement('input');
       inCtx.inputMode = 'numeric'; inCtx.placeholder = '可留空';
-      inCtx.value = l.ctx || '';
+      inCtx.value = l.ctx || '32768';
       inCtx.onchange = function () { l.ctx = inCtx.value.trim(); save(); };
       labCtx.appendChild(inCtx);
       var labRe = document.createElement('label'); labRe.textContent = '思考等级';
@@ -320,7 +321,12 @@
 
   function addToLibrary(p, m) {
     if (cfg.library.some(function (l) { return l.providerId === p.id && l.modelId === m.id; })) return;
-    cfg.library.push({ id: 'm' + Date.now() + Math.floor(Math.random() * 1000), providerId: p.id, modelId: m.id, ctx: m.ctx || '', reasoning: '' });
+    cfg.library.push({
+      id: 'm' + Date.now() + Math.floor(Math.random() * 1000),
+      providerId: p.id, modelId: m.id,
+      ctx: m.ctx || '32768',
+      reasoning: ''
+    });
     save();
     render();
   }

@@ -508,7 +508,7 @@ JSON 格式：
             .put("image_url", org.json.JSONObject().put("url", dataUrl)))
         body.put("messages", org.json.JSONArray().put(
             org.json.JSONObject().put("role", "user").put("content", content)))
-        body.put("max_tokens", if (reasoning.isNotEmpty()) 4096 else 2048)
+        body.put("max_tokens", 8192)
         body.put("temperature", 0.1)
         if (reasoning.isNotEmpty()) body.put("reasoning_effort", reasoning)
         val resp = xlPostJson(c.optString("base") + "/chat/completions", body.toString(), c.optString("key"))
