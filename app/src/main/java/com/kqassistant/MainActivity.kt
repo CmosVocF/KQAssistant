@@ -46,9 +46,11 @@ class MainActivity : AppCompatActivity() {
     private val REQ_XL_CAMERA = 1002
     private val REQ_XL_CROP = 1003
     private val REQ_XL_CAM_PERM = 1004
+    private val REQ_STARTUP_PERMS = 2002
     private var xlPickRequest: String? = null
     private var xlCameraUri: android.net.Uri? = null
     @Volatile private var currentPageUrl: String? = null
+    private var startupPermsDone = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,22 +88,45 @@ class MainActivity : AppCompatActivity() {
         // 退出 App 再进入时尽量保持登录态。
         CookieManager.getInstance().setAcceptCookie(true)
 
-        // 启动真实定位（请求权限 + 每 5 秒刷新）
-        locationHelper.start(this)
-
         // 首次进入本地引导页，由用户选择进入哪个系统
         webView.loadUrl(LAUNCHER_URL)
 
-        // Android 9 及以下分享导出文件需要写外部存储权限；Android 10+ 走 MediaStore 不需要
-        if (android.os.Build.VERSION.SDK_INT <= 28 &&
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            androidx.core.app.ActivityCompat.requestPermissions(
-                this, arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 2001
-            )
+        // 启动时一次性申请全部运行时权限，避免使用中逐项弹窗
+        requestStartupPermissions()
+    }
+
+    /** 本 App 需要的运行时权限（按 Android 版本裁剪）。 */
+    private fun startupPermissions(): Array<String> {
+        val list = ArrayList<String>()
+        list.add(android.Manifest.permission.CAMERA)
+        list.add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        list.add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (android.os.Build.VERSION.SDK_INT <= 32) {
+            list.add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
         }
+        if (android.os.Build.VERSION.SDK_INT <= 28) {
+            list.add(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            list.add(android.Manifest.permission.READ_MEDIA_IMAGES)
+        }
+        return list.toTypedArray()
+    }
+
+    private fun requestStartupPermissions() {
+        val missing = startupPermissions().filter {
+            androidx.core.content.ContextCompat.checkSelfPermission(this, it) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            // 已有权限：直接开始定位，不再弹窗
+            startupPermsDone = true
+            locationHelper.start(this)
+            return
+        }
+        androidx.core.app.ActivityCompat.requestPermissions(
+            this, missing.toTypedArray(), REQ_STARTUP_PERMS
+        )
     }
 
     private fun generateUA(): String {
@@ -574,6 +599,22 @@ JSON 格式：
     }
 
     private fun requestXuanlunCameraPermission() {
+        if (startupPermsDone) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("需要相机权限")
+                .setMessage("相机权限未开启，请到系统设置中允许「KQ助手」使用相机。")
+                .setPositiveButton("去设置") { _, _ ->
+                    try {
+                        startActivity(android.content.Intent(
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:$packageName")
+                        ))
+                    } catch (e: Exception) { /* ignore */ }
+                }
+                .setNegativeButton("取消", null)
+                .show()
+            return
+        }
         androidx.core.app.ActivityCompat.requestPermissions(
             this, arrayOf(android.Manifest.permission.CAMERA), REQ_XL_CAM_PERM
         )
@@ -731,6 +772,28 @@ JSON 格式：
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_STARTUP_PERMS) {
+            startupPermsDone = true
+            val fine = androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.ACCESS_FINE_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (fine) {
+                locationHelper.start(this)
+            } else {
+                android.widget.Toast.makeText(
+                    this, "未授予定位权限，水印地点与打卡定位可能不可用", android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+            val camera = androidx.core.content.ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.CAMERA
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!camera) {
+                android.widget.Toast.makeText(
+                    this, "未授予相机权限，拍照功能需到系统设置开启", android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+            return
+        }
         if (requestCode == REQ_XL_CAM_PERM) {
             val granted = grantResults.isNotEmpty() &&
                 grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
