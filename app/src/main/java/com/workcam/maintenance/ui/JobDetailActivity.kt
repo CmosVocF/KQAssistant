@@ -182,7 +182,7 @@ class JobDetailActivity : AppCompatActivity() {
         return super.onOptionsItemSelected(item)
     }
 
-    /** 导出"专项验记录表"xlsx 到 getExternalFilesDir("export") 并唤起系统分享 */
+    /** 导出"专项验记录表"xlsx 到 works/export 并唤起系统分享 */
     private fun exportZxXlsx() {
         val c = cat ?: run {
             Toast.makeText(this, "该作业对应的类别数据缺失", Toast.LENGTH_SHORT).show(); return
@@ -214,7 +214,7 @@ class JobDetailActivity : AppCompatActivity() {
             // 设备编号填了才拼进名字（区分三台同名设备），没填不出现。
             val stamp = SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(Date())
             val noSeg = if (job.deviceNo.isBlank()) "" else "_${sanitize(job.deviceNo)}"
-            val dir = getExternalFilesDir("export") ?: filesDir
+            val dir = com.kqassistant.StoragePaths.worksExport(this)
             dir.mkdirs()
             val out = File(dir, "专项验记录表_${sanitize(device)}${noSeg}_$stamp.xlsx")
             XlsxWriter.write(out, "电客车/工程车/工艺设备专项验记录表（$device）", rows, images)
@@ -279,7 +279,7 @@ class JobDetailActivity : AppCompatActivity() {
             // 同上：表名_设备[_设备编号]_yyyyMMdd，当天重复导出同名精确替换
             val stamp = SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(Date())
             val noSeg = if (job.deviceNo.isBlank()) "" else "_${sanitize(job.deviceNo)}"
-            val dir = getExternalFilesDir("export") ?: filesDir
+            val dir = com.kqassistant.StoragePaths.worksExport(this)
             dir.mkdirs()
             val out = File(dir, "照片打包_${sanitize(device)}${noSeg}_$stamp.zip")
             PhotosZipWriter.write(out, entries)
@@ -426,16 +426,14 @@ class JobDetailActivity : AppCompatActivity() {
         }
     }
 
-    /** 复制照片到归档目录，按 序号+项目名+槽位 命名 */
+    /** 复制照片到 works/<jobId>/<yyyyMMdd>/，按 序号+项目名+槽位 命名 */
     private fun onPhotoCaptured(index: Int, slot: Int, srcPath: String) {
         Log.d(TAG, "photo captured index=$index slot=$slot path=$srcPath catLoaded=${cat != null}")
         // 进程被杀重建后类别数据可能还没加载完：不丢弃照片，用序号兜底命名
         val itemName = slotMap[index * 2 + slot]?.label
             ?: cat?.items?.getOrNull(index)?.name ?: "项目${index + 1}"
         val stamp = SimpleDateFormat("yyyyMMdd", Locale.CHINA).format(Date())
-        val dirName = sanitize(job.workName) + "_" + stamp
-        val base = getExternalFilesDir(null) ?: filesDir
-        val dir = File(base, "archives/$dirName").apply { mkdirs() }
+        val dir = File(com.kqassistant.StoragePaths.worksJobPhotos(this, job.id), stamp).apply { mkdirs() }
         val slotTag = if (slot == SLOT_HUYAN) "互验" else "专项验"
         val dest = File(dir, String.format(Locale.CHINA, "%03d_%s_%s.jpg", index + 1, sanitize(itemName), slotTag))
         try {

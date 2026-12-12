@@ -56,10 +56,10 @@
 
 ### 文件与数据结构
 
-- 本地存储（SharedPreferences，JSON）：
-  - `xuanlun_data`：作业、每节参数、每轴数据与图片路径；
-  - `xuanlun_models`：服务商、模型库、当前/备选模型。
-- 图片：`/data/data/com.kqassistant/files/xuanlun/{作业}/{节}/{轴}.jpg`（增强图）与 `{轴}_orig.jpg`（原图）。
+- 本地存储（外部应用私有目录，无需存储权限）：
+  - `Android/data/com.kqassistant/files/xuanlun/jobs/<id>.json`：作业、每节参数、每轴数据与图片路径；
+  - `Android/data/com.kqassistant/files/xuanlun/<id>/<节>/<轴>.jpg`：增强图与 `_orig.jpg` 原图；
+  - `xuanlun_models`：服务商、模型库、当前/备选模型（内部 `kqassistant_config`）。
 - 空白模板：`assets/xuanlun/template.xlsx`（数据清空、公式/合并/样式保留）。
 
 ---
@@ -94,7 +94,7 @@ KQAssistant/
 │       │   ├── xuanlun-settings.html     # 模型设置（服务商/模型库/测试）
 │       │   ├── exceljs.min.js            # xlsx 读写库
 │       │   └── xuanlun/template.xlsx     # 空白模板（保留公式与格式）
-│       ├── java/com/hrpunch/
+│       ├── java/com/kqassistant/
 │       │   ├── MainActivity.kt           # WebView、注入分流、拍照/相册、识别
 │       │   ├── JSBridge.kt               # 通用桥（页面/存储/LLM/图片/xlsx/分享）
 │       │   ├── CropView.kt               # 四角透视校正视图
@@ -172,18 +172,31 @@ Release 复用 debug keystore，可直接安装测试。
 
 | 键 | 内容 |
 |----|------|
-| `xuanlun_data` | 作业列表、每节参数、每轴识别数据、图片路径 |
-| `xuanlun_models` | 服务商、模型库、当前/备选模型 |
-| `hrpunch_config` | 原有 HR 打卡配置（UA、预设坐标、autoexam 后端地址等） |
+| `xuanlun_models` | 服务商、模型库、当前/备选模型（内部 `kqassistant_config`） |
+| `kqassistant_config` | HR 打卡配置（UA、预设坐标、autoexam 后端地址等） |
+| `wm_prefs` | 水印相机设置 |
 
-图片保存在应用私有目录 `files/xuanlun/...`，卸载应用即清除。
+外部应用私有目录统一布局：
+
+```
+Android/data/com.kqassistant/files/
+├── xuanlun/
+│   ├── jobs/<id>.json
+│   └── <id>/<section>/<axle>.jpg / <axle>_orig.jpg
+└── works/
+    ├── jobs/<id>.json
+    ├── <id>/<yyyyMMdd>/<photo>.jpg
+    └── export/<xlsx|zip>
+```
+
+内部 `filesDir` 只保留配置文件（API Key、模型配置等），不再放作业照片。
 
 ---
 
 ## 版本与测试包
 
-- 当前版本：`1.5.2-beta-14`（包名 `com.kqassistant`；新建/编辑作业地点改为水印相机同款地点列表选择；水印相机按入口切换经典/工程模板）。
-- **包名**：`applicationId` / `namespace` / 代码包统一为 `com.kqassistant`；旧包 `com.hrpunch` 的数据不共享，需卸载重装。
+- 当前版本：`1.5.2-beta-15`（包名 `com.kqassistant`；存储统一到外部应用私有目录 `xuanlun/` 与 `works/`；配置改名 `kqassistant_config`）。
+- **包名**：`applicationId` / `namespace` / 代码包统一为 `com.kqassistant`；旧包数据不共享，需卸载重装。
 - **调试期版本规则**：反复修复/调试新功能时**不要递增 `versionCode`**，只用 `1.5.2-beta-1`、`beta-2`、`beta-3`… 区分调试包；等用户确认没有 bug、并明确要求后，才提升正式版本号（`versionCode` +1、去掉 `-beta-N`）。
 - 测试构建：`1.4.0-test001`、`test002` … 递增，`versionCode` 每次 +1；
 - APK 文件名带版本号，构建后同时复制到 `dist/`，不会互相覆盖；

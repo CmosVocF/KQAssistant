@@ -7,14 +7,13 @@ import java.io.File
 import java.util.UUID
 
 /**
- * Job 持久化：filesDir/jobs/<id>.json，一个作业实例一个文件，不用 Room。
+ * Job 持久化：外部应用私有目录 works/jobs/<id>.json，一个作业实例一个文件，不用 Room。
  */
 object JobStore {
 
     private const val TAG = "JobStore"
 
-    private fun dir(context: Context): File =
-        File(context.filesDir, "jobs").apply { mkdirs() }
+    private fun dir(context: Context): File = com.kqassistant.StoragePaths.worksJobs(context)
 
     /** 全部作业，按文件名（创建时 UUID 无时序）→ 按 planTime 字符串倒序不稳，改用 lastModified 倒序 */
     fun loadAll(context: Context): List<Job> {
@@ -52,19 +51,11 @@ object JobStore {
 
     // ---------- 照片/归档连带删除与孤儿清扫 ----------
 
-    /** 与 JobDetailActivity.sanitize 同规则：只保留汉字/字母/数字（archives 目录名由它生成） */
-    fun sanitizeName(s: String): String =
-        s.filter { c ->
-            c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' ||
-                c.code in 0x4E00..0x9FFF || c.code in 0x3400..0x4DBF
-        }.ifEmpty { "item" }
-
     /**
-     * B：删除作业 = 删 itemStatus 记录的照片文件 → 删该作业的 archives 子目录
-     * （仅当没有其他幸存作业认领同名前缀）→ 删 JSON。单文件失败只记日志，不抛出。
-     * @param remainingJobs 删除本作业后仍然存在的其它作业（归档目录归属判断用）
+     * 删除作业 = 删 itemStatus 记录的照片文件 → 删 works/<jobId>/ 整个照片目录 → 删 JSON。
+     * 单文件失败只记日志，不抛出。
      */
-    fun deleteJobData(context: Context, job: Job, remainingJobs: List<Job>) {
+    fun deleteJobData(context: Context, job: Job) {
         // 1. 照片文件（JSON 里记录的归档件路径）
         try {
             for (s in job.itemStatus.values) {
@@ -75,52 +66,45 @@ object JobStore {
         } catch (t: Throwable) {
             Log.e(TAG, "deleteJobData 删照片异常 id=${job.id}", t)
         }
-        // 2. archives/<sanitize(workName)>_<yyyyMMdd>/ 子目录（可能跨天多个）；
-        //    若其它幸存作业也用同一 workName 前缀，则保留目录（照片已在第 1 步按路径删过自己的）
+        // 2. works/<jobId>/ 照片目录（按作业 ID 独立，不存在共享归属问题）
         try {
-            val base = context.getExternalFilesDir(null) ?: context.filesDir
-            val archives = File(base, "archives")
-            val mine = sanitizeName(job.workName) + "_"
-            val claimedByOthers = remainingJobs.map { sanitizeName(it.workName) + "_" }
-            archives.listFiles()?.forEach { d ->
-                if (d.isDirectory && d.name.startsWith(mine) &&
-                    claimedByOthers.none { d.name.startsWith(it) }
-                ) {
-                    val size = dirSize(d)
-                    deleteDirQuietly(d)
-                    Log.i(TAG, "deleteJobData 删归档目录 ${d.name} 回收 ${size / 1024} KB")
-                }
+            val photos = com.kqassistant.StoragePaths.worksJobPhotos(context, job.id)
+            if (photos.exists()) {
+                val size = dirSize(photos)
+                deleteDirQuietly(photos)
+                Log.i(TAG, "deleteJobData 删照片目录 ${photos.name} 回收 ${size / 1024} KB")
             }
         } catch (t: Throwable) {
-            Log.e(TAG, "deleteJobData 删归档目录异常 id=${job.id}", t)
+            Log.e(TAG, "deleteJobData 删照片目录异常 id=${job.id}", t)
         }
         // 3. JSON
         delete(context, job.id)
     }
 
     /**
-     * 手动"清理无用数据"。archives/ 里不属于任何现存作业的目录（已删作业残留/改名遗留）整个删；
-     * export/ 每个命名前缀只保留最新 1 个中转文件。返回回收字节数。
-     * 只动应用私有目录（archives/export），不碰公共相册和系统下载目录。
+     * 手动"清理无用数据"：works/ 下不属于任何现存作业的作业目录整个删；
+     * works/export/ 每个命名前缀只保留最新 1 个中转文件。返回回收字节数。
+     * 只动应用私有目录（works/），不碰公共相册和系统下载目录。
      */
     fun sweepOrphans(context: Context): Long {
         var freed = 0L
         try {
             val jobs = loadAll(context)
-            val base = context.getExternalFilesDir(null) ?: context.filesDir
-            // archives 孤儿目录：作业列表为空（JSON 丢失）时不清理，避免误删全部照片
-            val archives = File(base, "archives")
-            val dirs = archives.listFiles()?.filter { it.isDirectory } ?: emptyList()
-            val prefixes = jobs.map { sanitizeName(it.workName) + "_" }
+            val works = com.kqassistant.StoragePaths.worksRoot(context)
+            val dirs = works.listFiles()
+                ?.filter { it.isDirectory && it.name != "jobs" && it.name != "export" }
+                ?: emptyList()
+            // 作业列表为空（JSON 丢失）时不清理，避免误删全部照片
             if (jobs.isNotEmpty()) {
-                for (name in planArchiveSweep(dirs.map { it.name }, prefixes)) {
-                    val d = File(archives, name)
+                val ids = jobs.map { it.id }.toSet()
+                for (d in dirs) {
+                    if (ids.contains(d.name)) continue
                     freed += dirSize(d)
                     deleteDirQuietly(d)
                 }
             }
             // export 中转件：同前缀只留最新
-            val export = File(base, "export")
+            val export = com.kqassistant.StoragePaths.worksExport(context)
             val files = export.listFiles()?.filter { it.isFile } ?: emptyList()
             val mods = HashMap<String, Long>()
             files.forEach { mods[it.name] = it.lastModified() }
@@ -138,19 +122,12 @@ object JobStore {
                 }
             }
             if (freed > 0)
-                Log.i(TAG, "sweepOrphans 清理完成：回收 ${freed / 1024} KB（archives孤儿=${dirs.size}个候选, export=${files.size}个候选）")
+                Log.i(TAG, "sweepOrphans 清理完成：回收 ${freed / 1024} KB（作业目录=${dirs.size}个候选, export=${files.size}个候选）")
         } catch (t: Throwable) {
             Log.e(TAG, "sweepOrphans 异常", t)
         }
         return freed
     }
-
-    /**
-     * 纯函数（可单测）：输入 archives 目录名列表 + 现存作业归属前缀列表（"<sanitize(workName)>_"）
-     * → 孤儿目录名。目录名以任一归属前缀开头 = 有主；无人认领 = 待删。
-     */
-    fun planArchiveSweep(dirNames: List<String>, ownedPrefixes: List<String>): List<String> =
-        dirNames.filter { name -> ownedPrefixes.none { name.startsWith(it) } }
 
     /**
      * 纯函数（可单测）：输入 export 文件名列表 + name→lastModified → 待删文件名。

@@ -20,7 +20,7 @@ class JSBridge(
 ) {
 
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("hrpunch_config", Context.MODE_PRIVATE)
+        context.getSharedPreferences("kqassistant_config", Context.MODE_PRIVATE)
 
     /** 本地引导页/本地功能页。 */
     private fun localAllowed(): Boolean =
@@ -43,15 +43,11 @@ class JSBridge(
 
     private val forbiddenJson = "{\"ok\":false,\"error\":\"forbidden\"}"
 
-    /** 只允许读取/分享 App 私有 files/cache 下的文件，防路径穿越与任意文件读取。 */
+    /** 只允许读取/分享 App 私有文件：外部应用私有根 + 内部 files/cache，防路径穿越。 */
     private fun isUnderAppStorage(path: String): Boolean {
         return try {
             val f = java.io.File(path).canonicalFile
-            val roots = listOf(
-                context.filesDir.canonicalFile,
-                context.cacheDir.canonicalFile
-            )
-            roots.any { root ->
+            StoragePaths.allowedRoots(context).any { root ->
                 f.path == root.path || f.path.startsWith(root.path + java.io.File.separator)
             }
         } catch (e: Exception) {
@@ -517,7 +513,7 @@ class JSBridge(
         if (!localAllowed()) return forbiddenJson
         if (!Regex("^[A-Za-z0-9_-]+$").matches(jobId)) return "{\"ok\":false,\"error\":\"bad jobId\"}"
         return try {
-            val dir = java.io.File(context.filesDir, "xuanlun/$jobId")
+            val dir = StoragePaths.xuanlunJobPhotos(context, jobId)
             val freed = dirSize(dir)
             if (dir.exists() && !dir.deleteRecursively()) {
                 return JSONObject().put("ok", false).put("error", "部分文件删除失败").toString()
@@ -542,7 +538,7 @@ class JSBridge(
             var freed = 0L
             // 没有任何现存作业时，照片目录都属于无主数据，可以清除；
             // 网页端会在列表为空时弹二次确认，提醒可能包含历史/丢失作业的照片。
-            val base = java.io.File(context.filesDir, "xuanlun")
+            val base = StoragePaths.xuanlunRoot(context)
             base.listFiles()?.forEach { f ->
                 if (f.isDirectory && f.name != "jobs" && !valid.contains(f.name)) {
                     freed += dirSize(f)

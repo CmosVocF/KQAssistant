@@ -114,8 +114,8 @@ class MainActivity : AppCompatActivity() {
             .setTitle("删除作业")
             .setMessage(job.workName + "\n该作业的全部照片也将被删除")
             .setPositiveButton("删除") { _, _ ->
-                // 连带删除：照片文件 + archives 归档目录 + JSON（JobStore 内部逐项 try/catch）
-                JobStore.deleteJobData(this, job, jobs.filter { it.id != job.id })
+                // 连带删除：照片文件 + works/<id> 照片目录 + JSON（JobStore 内部逐项 try/catch）
+                JobStore.deleteJobData(this, job)
                 refresh()
             }
             .setNegativeButton("取消", null)

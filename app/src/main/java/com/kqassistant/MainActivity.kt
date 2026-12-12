@@ -62,7 +62,7 @@ class MainActivity : AppCompatActivity() {
 
         webView = findViewById(R.id.webView)
         progressBar = findViewById(R.id.progressBar)
-        prefs = getSharedPreferences("hrpunch_config", Context.MODE_PRIVATE)
+        prefs = getSharedPreferences("kqassistant_config", Context.MODE_PRIVATE)
 
         // 先创建 locationHelper，setupWebView 需要把它注册给 JSBridge
         locationHelper = LocationHelper(this, webView)
@@ -416,7 +416,7 @@ JSON 格式：
     private fun isUnderAppStorage(path: String): Boolean {
         return try {
             val f = java.io.File(path).canonicalFile
-            val roots = listOf(filesDir.canonicalFile, cacheDir.canonicalFile)
+            val roots = StoragePaths.allowedRoots(this)
             roots.any { root ->
                 f.path == root.path || f.path.startsWith(root.path + java.io.File.separator)
             }
@@ -728,7 +728,7 @@ JSON 格式：
                 c.optInt("imgMax", 2600).coerceIn(1600, 3200)
             } catch (e: Exception) { 2600 }
             val bmp = decodeSampled(uri, imgMax)
-            val dir = java.io.File(filesDir, "xuanlun/$jobId/$section")
+            val dir = java.io.File(StoragePaths.xuanlunJobPhotos(this, jobId), section)
             dir.mkdirs()
             val orig = java.io.File(dir, "${axle}_orig.jpg")
             java.io.FileOutputStream(orig).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
@@ -768,7 +768,10 @@ JSON 格式：
                 val b64 = android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP)
                 val req = try { org.json.JSONObject(xlPickRequest ?: "{}") } catch (e: Exception) { org.json.JSONObject() }
                 val orig = java.io.File(
-                    java.io.File(filesDir, "xuanlun/${req.optString("jobId")}/${req.optString("section")}"),
+                    java.io.File(
+                        StoragePaths.xuanlunJobPhotos(this, req.optString("jobId")),
+                        req.optString("section")
+                    ),
                     req.optString("axle") + "_orig.jpg"
                 )
                 deliverXuanlunImage(f.absolutePath, null, "data:image/jpeg;base64,$b64", orig.absolutePath)

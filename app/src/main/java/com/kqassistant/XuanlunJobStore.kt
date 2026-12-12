@@ -6,24 +6,20 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * 镟轮作业元数据存储：每个作业一个 JSON 文件，放在 App 私有 data 目录：
- *   files/xuanlun/jobs/<jobId>.json
- *   files/xuanlun/jobs/_meta.json   （jobs 之外的全局字段）
+ * 镟轮作业元数据存储：每个作业一个 JSON 文件，放在外部应用私有目录：
+ *   Android/data/com.kqassistant/files/xuanlun/jobs/<jobId>.json
+ *   Android/data/com.kqassistant/files/xuanlun/jobs/_meta.json
  *
- * 与作业水印助手 files/jobs/<id>.json 同一种“一个作业一个文件”的模式，
- * 但目录独立，避免两个模块的 Job schema 混在一起。
- *
- * 本版本只支持新版存储，不做旧 SharedPreferences 数据迁移（按全新安装处理）。
+ * 与作业水印助手 works/jobs/<id>.json 同一种“一个作业一个文件”的模式。
+ * 本版本只支持新版存储，不做旧数据迁移（按全新安装处理）。
  */
 object XuanlunJobStore {
 
     private const val META = "_meta.json"
 
-    private fun dir(context: Context): File =
-        File(context.filesDir, "xuanlun/jobs").apply { mkdirs() }
+    private fun dir(context: Context): File = StoragePaths.xuanlunJobs(context)
 
-    private fun safeName(id: String): String =
-        id.replace(Regex("[^A-Za-z0-9_-]"), "_").ifEmpty { "job" }
+    private fun safeName(id: String): String = StoragePaths.safeSegment(id)
 
     @Synchronized
     fun load(context: Context): String? {
