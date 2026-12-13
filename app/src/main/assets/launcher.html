@@ -128,17 +128,17 @@
         if (el) el.style.display = on ? '' : 'none';
       });
     }
-    try {
-      if (window.HRBridge && HRBridge.isHiddenEnabled) applyHidden(HRBridge.isHiddenEnabled());
-      if (window.HRBridge && HRBridge.refreshHidden) HRBridge.refreshHidden();
-    } catch (e) { /* ignore */ }
+    // 启动/回到启动页时先保持隐藏，等服务端校验通过后再显示，避免先闪现再消失。
+    function reverifyHidden() {
+      applyHidden(false);
+      try { if (window.HRBridge && HRBridge.refreshHidden) HRBridge.refreshHidden(); } catch (e) { /* ignore */ }
+    }
     window.__hiddenChanged = applyHidden;
-    window.addEventListener('pageshow', function () {
-      try { if (window.HRBridge && HRBridge.isHiddenEnabled) applyHidden(HRBridge.isHiddenEnabled()); } catch (e) { /* ignore */ }
-    });
+    reverifyHidden();
+    window.addEventListener('pageshow', reverifyHidden);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState !== 'visible') return;
-      try { if (window.HRBridge && HRBridge.isHiddenEnabled) applyHidden(HRBridge.isHiddenEnabled()); } catch (e) { /* ignore */ }
+      reverifyHidden();
     });
   })();
   </script>

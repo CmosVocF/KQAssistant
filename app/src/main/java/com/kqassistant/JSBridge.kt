@@ -440,29 +440,28 @@ class JSBridge(
         return prefs.getBoolean("hidden_enabled", false)
     }
 
-    /** 启动/回到引导页时调用：只有已激活过才去校验远端配置。
-     *  网络失败/超时（拿不到结果）保持原状态，不误关；只有明确 enabled=false 或 404 才关闭。 */
+    /** 启动/回到引导页时调用：只要本地曾开启过就重新校验。
+     *  网络失败、超时、404、enabled=false 都按“未通过”处理并关闭隐藏功能；
+     *  需要用户重新添加 csdt 激活，不再沿用上次状态。 */
     @JavascriptInterface
     fun refreshHidden() {
         if (!localAllowed()) return
         if (!prefs.getBoolean("hidden_enabled", false)) return
         Thread {
-            val r = checkHiddenConfig()
-            if (r != null) {
-                prefs.edit().putBoolean("hidden_enabled", r).apply()
-                onHiddenResult?.invoke(r)
-            }
+            val on = checkHiddenConfig() == true
+            prefs.edit().putBoolean("hidden_enabled", on).apply()
+            onHiddenResult?.invoke(on)
         }.start()
     }
 
-    /** 设置页输入 csdt/csdt/1 时调用：校验远端配置，通过则开启隐藏功能。 */
+    /** 设置页输入 csdt/csdt/1 时调用：只有远端明确 enabled=true 才开启；失败会清除旧授权。 */
     @JavascriptInterface
     fun activateHidden() {
         if (!localAllowed()) return
         Thread {
             val on = checkHiddenConfig() == true
-            if (on) prefs.edit().putBoolean("hidden_enabled", true).apply()
-            onActivateHidden?.invoke(on, if (on) "校验通过，隐藏功能已开启" else "校验失败：配置未开启或无法访问")
+            prefs.edit().putBoolean("hidden_enabled", on).apply()
+            onActivateHidden?.invoke(on, if (on) "校验通过，隐藏功能已开启" else "校验失败：配置未开启或无法访问，隐藏功能已关闭")
         }.start()
     }
 

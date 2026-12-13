@@ -37,7 +37,11 @@
   .status.bad { color: #c0392b; }
   .form-row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
   .form-row label { font-size: 12px; color: #666; }
-  .form-row input { border: 1px solid #d0d7de; border-radius: 8px; padding: 9px 10px; font-size: 14px; }
+  .form-row input, .form-row select { border: 1px solid #d0d7de; border-radius: 8px; padding: 9px 10px; font-size: 14px; background: #fff; color: #222; width: 100%; outline: none; }
+  .form-row select { appearance: none; -webkit-appearance: none; padding-right: 30px;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; background-size: 12px 8px; }
+  .form-row input:focus, .form-row select:focus { border-color: #4A6CF7; }
   .empty { font-size: 12px; color: #8b949e; padding: 6px 2px; }
   .models .more { align-self: flex-start; margin-top: 2px; padding: 5px 10px; font-size: 12px; border: 1px dashed #c6ccd4; border-radius: 8px; background: #fff; color: #3a56d4; cursor: pointer; }
   .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: xlspin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
@@ -399,6 +403,12 @@
   function syncKindDefaults() {
     var k = pfKind.value;
     var base = document.getElementById('pfBase');
+    var name = document.getElementById('pfName');
+    var autoNames = ['小米 MiMo', 'DeepSeek', '自定义 OpenAI'];
+    var currentName = name.value.trim();
+    if (!currentName || autoNames.indexOf(currentName) >= 0) {
+      name.value = k === 'mimo' ? '小米 MiMo' : (k === 'deepseek' ? 'DeepSeek' : '');
+    }
     if (k === 'mimo') {
       base.value = 'https://api.xiaomimimo.com/v1';
       pfKindHint.textContent = '小米 MiMo：使用 /chat/completions、max_completion_tokens 与 thinking；默认不发送思考参数，MiMo Chat 只区分开启/关闭。';
@@ -474,8 +484,8 @@
       document.getElementById('pfBase').value = '';
       document.getElementById('pfKey').value = '';
       if (window.HRBridge && HRBridge.refreshHidden) HRBridge.refreshHidden();
-      refreshHiddenState();
     }
+    refreshHiddenState();
   };
 
   function refreshHiddenState() {
@@ -487,7 +497,7 @@
       else card.classList.add('hidden');
     }
     var el = document.getElementById('hiddenState');
-    if (el) el.textContent = '当前：已开启（启动时会向 kq_config 校验；断网时保持上次状态）';
+    if (el) el.textContent = '当前：已开启（启动时会校验 kq_config；断网、配置关闭或校验失败会自动关闭，需要重新添加 csdt 激活）';
   }
 
   document.getElementById('btnHiddenOff').onclick = function () {
