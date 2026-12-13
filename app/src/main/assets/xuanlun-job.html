@@ -616,6 +616,9 @@
         var wb = new ExcelJS.Workbook();
         wb.xlsx.load(b64ToBuf(tpl)).then(function () {
           fillWorkbook(wb);
+          // ExcelJS 重写模板时会丢掉 workbook.xml 的 calcPr fullCalcOnLoad；
+          // 不设置的话 WPS 打开只显示 0，双击单元格才重算。这里强制打开时全量重算。
+          wb.calcProperties.fullCalcOnLoad = true;
           return wb.xlsx.writeBuffer();
         }).then(function (buf) {
           var r = JSON.parse(HRBridge.xuanlunSaveXlsx(bufToB64(buf), exportName()));

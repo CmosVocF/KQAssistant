@@ -204,7 +204,7 @@ object XlsxWriter {
             """<workbookPr/>""" +
             """<bookViews><workbookView windowWidth="27945" windowHeight="12375"/></bookViews>""" +
             """<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>""" +
-            """<calcPr calcId="144525"/>""" +
+            """<calcPr calcId="144525" fullCalcOnLoad="1"/>""" +
             """</workbook>"""
 
     /** workbook 关系：cellimages 的 Type/Target 逐字照抄模板（http://www.wps.cn/officeDocument/2020/cellImage）。 */
