@@ -229,10 +229,16 @@ app/build/outputs/apk/release/KQAssistant-<版本>-release.apk
 
 启动页右上角 ⚙：
 
-1. 「＋ 添加服务商」→ 填名称、Base URL（OpenAI 兼容，如 `https://xxx/v1`）、API Key；
-2. 保存后拉取模型列表 →「＋ 添加」加入可用模型；
-3. 每个模型可设置上下文长度、思考等级，并单独测试；
-4. 镟轮作业列表 →「模型」→ 选择当前模型与备选模型。
+1. 「＋ 添加服务商」→ 先选类型：
+   - **小米 MiMo**：自动填 `https://api.xiaomimimo.com/v1`，使用 `max_completion_tokens` 与 `thinking`；
+   - **DeepSeek**：自动填 `https://api.deepseek.com`，使用 `max_tokens`；
+   - **自定义**：严格按 OpenAI 兼容规范，只发送 `model` / `messages` / `max_tokens`；
+2. 填 API Key → 保存后自动拉取模型列表；
+3. 模型列表中点「＋ 添加」加入**可用模型**；
+4. 每个可用模型可设置上下文长度、思考等级（默认不发送思考参数；显式选择 low/medium/high 才开启）；
+5. 镟轮数据 → 作业列表 →「模型」：选择**当前模型**与**备选模型**（主模型失败时回退）。
+
+请求参数原则：不发送 `temperature`、`top_p` 等采样参数，统一使用模型默认值；思考强度默认不写进请求。
 
 ---
 

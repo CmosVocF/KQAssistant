@@ -456,7 +456,7 @@ JSON 格式：
             var lastError = ""
             val started = System.currentTimeMillis()
             for (c in candidates) {
-                val reasoning = c.optString("reasoning")
+                val reasoning = normalizeReasoning(c.optString("reasoning"))
                 val attempts = if (reasoning.isNotEmpty()) listOf(reasoning, "") else listOf("")
                 for (r in attempts) {
                     var attemptNo = 0
@@ -503,7 +503,30 @@ JSON 格式：
         return out
     }
 
+    /** 统一思考档位：空/默认/off 都不在请求里定义；low/medium/high 才显式开启。 */
+    private fun normalizeReasoning(value: String): String {
+        return when (value.trim().lowercase()) {
+            "", "off", "none", "default" -> ""
+            "minimal" -> "low"
+            "low", "medium", "high", "max", "xhigh", "ultra" -> value.trim().lowercase()
+            else -> ""
+        }
+    }
+
+    private fun inferProviderKind(p: org.json.JSONObject): String {
+        val explicit = p.optString("kind").trim().lowercase()
+        if (explicit == "mimo" || explicit == "deepseek" || explicit == "custom") return explicit
+        val base = p.optString("baseUrl").lowercase()
+        return when {
+            base.contains("xiaomimimo.com") -> "mimo"
+            base.contains("deepseek.com") -> "deepseek"
+            else -> "custom"
+        }
+    }
+
     private fun xlChatOnce(c: org.json.JSONObject, dataUrl: String, reasoning: String): org.json.JSONObject {
+        val kind = inferProviderKind(c)
+        val level = normalizeReasoning(reasoning)
         val body = org.json.JSONObject()
         body.put("model", c.optString("model"))
         val content = org.json.JSONArray()
@@ -512,10 +535,30 @@ JSON 格式：
             .put("image_url", org.json.JSONObject().put("url", dataUrl)))
         body.put("messages", org.json.JSONArray().put(
             org.json.JSONObject().put("role", "user").put("content", content)))
-        body.put("max_tokens", 8192)
-        body.put("temperature", 0.1)
-        if (reasoning.isNotEmpty()) body.put("reasoning_effort", reasoning)
-        val resp = xlPostJson(c.optString("base") + "/chat/completions", body.toString(), c.optString("key"))
+        // 不在请求里塞温度/top_p，统一使用模型默认值；思考档位默认也不定义。
+        when (kind) {
+            "mimo" -> {
+                // 小米 MiMo Chat API：输出上限字段是 max_completion_tokens
+                body.put("max_completion_tokens", 8192)
+                if (level.isNotEmpty()) {
+                    // MiMo Chat 只区分开/关，不区分 low/high；显式选择档位时保持开启
+                    body.put("thinking", org.json.JSONObject().put("type", "enabled"))
+                }
+            }
+            "deepseek" -> {
+                body.put("max_tokens", 8192)
+                if (level.isNotEmpty()) {
+                    body.put("thinking", org.json.JSONObject().put("type", "enabled"))
+                    body.put("reasoning_effort", level)
+                }
+            }
+            else -> {
+                // 自定义：严格 OpenAI 兼容的最小请求
+                body.put("max_tokens", 8192)
+                if (level.isNotEmpty()) body.put("reasoning_effort", level)
+            }
+        }
+        val resp = xlPostJson(c.optString("base") + "/chat/completions", body.toString(), c.optString("key"), kind)
         val choice = resp.optJSONArray("choices")?.optJSONObject(0)
         val msg = choice?.optJSONObject("message")
         val txt = msg?.optString("content") ?: ""
@@ -523,9 +566,11 @@ JSON 格式：
             val fin = choice?.optString("finish_reason") ?: ""
             val reasoningLen = (msg?.optString("reasoning_content") ?: "").length
             val apiErr = resp.optJSONObject("error")?.optString("message") ?: ""
+            val hint = if (fin == "length" && reasoningLen > 0)
+                "；思考占用输出预算，可把思考等级设为 low" else ""
             throw IllegalStateException(
                 "模型返回空内容（finish_reason=" + fin.ifEmpty { "?" } +
-                    "，reasoning=" + reasoningLen + "字" +
+                    "，reasoning=" + reasoningLen + "字" + hint +
                     (if (apiErr.isNotEmpty()) "，error=" + apiErr.take(80) else "") + "）"
             )
         }
@@ -551,12 +596,13 @@ JSON 格式：
                 .put("model", l.optString("modelId"))
                 .put("base", p.optString("baseUrl").trimEnd('/'))
                 .put("key", p.optString("apiKey"))
+                .put("kind", inferProviderKind(p))
                 .put("reasoning", l.optString("reasoning")))
         }
         return out
     }
 
-    private fun xlPostJson(url: String, body: String, apiKey: String): org.json.JSONObject {
+    private fun xlPostJson(url: String, body: String, apiKey: String, kind: String): org.json.JSONObject {
         val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
         conn.requestMethod = "POST"
         conn.connectTimeout = 15000
@@ -564,7 +610,11 @@ JSON 格式：
         conn.instanceFollowRedirects = true
         conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
         conn.setRequestProperty("Accept", "application/json")
-        if (apiKey.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer " + apiKey.trim())
+        if (apiKey.isNotBlank()) {
+            // MiMo 官方文档使用 api-key；同时保留 Bearer 以兼容 OpenAI SDK 风格
+            if (kind == "mimo") conn.setRequestProperty("api-key", apiKey.trim())
+            conn.setRequestProperty("Authorization", "Bearer " + apiKey.trim())
+        }
         conn.doOutput = true
 
         // HttpURLConnection 没有写超时：图片 base64 上行卡住时会一直阻塞在 outputStream.write。

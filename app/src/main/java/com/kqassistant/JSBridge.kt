@@ -176,7 +176,13 @@ class JSBridge(
             conn.readTimeout = 60000
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("Accept", "application/json")
-            if (!apiKey.isNullOrBlank()) conn.setRequestProperty("Authorization", "Bearer " + apiKey.trim())
+            if (!apiKey.isNullOrBlank()) {
+                // MiMo 官方 curl 使用 api-key；同时保留 Bearer，兼容 OpenAI SDK 与其它服务商
+                if (url.contains("xiaomimimo.com", ignoreCase = true)) {
+                    conn.setRequestProperty("api-key", apiKey.trim())
+                }
+                conn.setRequestProperty("Authorization", "Bearer " + apiKey.trim())
+            }
             val payload = body ?: ""
             if (payload.isNotEmpty()) {
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")

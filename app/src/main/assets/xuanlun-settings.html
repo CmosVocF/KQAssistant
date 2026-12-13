@@ -64,6 +64,14 @@
 
     <div class="card hidden" id="providerForm">
       <h3>添加服务商</h3>
+      <div class="form-row"><label>服务商类型</label>
+        <select id="pfKind">
+          <option value="mimo">小米 MiMo</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="custom" selected>自定义（OpenAI 兼容）</option>
+        </select>
+      </div>
+      <div class="hint" id="pfKindHint">自定义：按 OpenAI 兼容规范只发送必要参数，不传温度/top_p；官方服务商会自动套用对应参数。</div>
       <div class="form-row"><label>名称（可选）</label><input id="pfName"></div>
       <div class="form-row"><label>Base URL</label><input id="pfBase"></div>
       <div class="form-row"><label>API Key</label><input id="pfKey" type="password"></div>
@@ -77,7 +85,7 @@
     <div class="card">
       <h3>可用模型（识别时从这里选；每个模型可单独配置与测试）</h3>
       <div id="library"></div>
-      <div class="hint">在服务商模型列表点「＋ 添加」加入这里。每个模型可设置自己的上下文长度与思考等级，并可单独「测试」是否可用。</div>
+      <div class="hint">默认不发送思考参数；只有显式选择 low/medium/high 才开启。MiMo Chat 仅区分开启/关闭，不细分思考强度；DeepSeek/自定义支持 effort 档位。</div>
     </div>
 
     <div class="card">
@@ -104,7 +112,29 @@
 (function () {
   'use strict';
   var cfg = XL.loadModels();
-  (cfg.library || []).forEach(function (l) { if (!l.ctx) l.ctx = '32768'; });
+  (cfg.library || []).forEach(function (l) {
+    if (!l.ctx) l.ctx = '32768';
+    if (l.reasoning === 'off') l.reasoning = '';
+  });
+
+  function providerKind(p) {
+    var k = p && p.kind;
+    if (k === 'mimo' || k === 'deepseek' || k === 'custom') return k;
+    var u = String((p && p.baseUrl) || '').toLowerCase();
+    if (u.indexOf('xiaomimimo.com') >= 0) return 'mimo';
+    if (u.indexOf('deepseek.com') >= 0) return 'deepseek';
+    return 'custom';
+  }
+  function kindLabel(k) {
+    if (k === 'mimo') return '小米 MiMo';
+    if (k === 'deepseek') return 'DeepSeek';
+    return '自定义 OpenAI';
+  }
+  var kindChanged = false;
+  (cfg.providers || []).forEach(function (p) {
+    var k = providerKind(p);
+    if (p.kind !== k) { p.kind = k; kindChanged = true; }
+  });
   var expanded = (function () {
     try { return JSON.parse(localStorage.getItem('xuanlun_prov_expanded') || '{}') || {}; }
     catch (e) { return {}; }
@@ -125,6 +155,7 @@
   }
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function save() { XL.saveModels(cfg); }
+  if (kindChanged) save();
 
   function render() {
     // ---- 服务商 ----
@@ -136,7 +167,7 @@
       var head = document.createElement('div'); head.className = 'ph';
       var nm = document.createElement('div'); nm.className = 'pname'; nm.textContent = p.name || '未命名服务商';
       var meta = document.createElement('div'); meta.className = 'pmeta';
-      meta.textContent = XL.normBase(p.baseUrl) + '  ·  Key: ' + (p.apiKey ? '已配置' : '未配置');
+      meta.textContent = kindLabel(providerKind(p)) + '  ·  ' + XL.normBase(p.baseUrl) + '  ·  Key: ' + (p.apiKey ? '已配置' : '未配置');
       var acts = document.createElement('div'); acts.className = 'pacts';
       var bFetch = document.createElement('button'); bFetch.textContent = '刷新模型';
       bFetch.onclick = function () {
@@ -223,7 +254,7 @@
       labCtx.appendChild(inCtx);
       var labRe = document.createElement('label'); labRe.textContent = '思考等级';
       var selRe = document.createElement('select');
-      ['', 'off', 'low', 'medium', 'high'].forEach(function (v) {
+      ['', 'low', 'medium', 'high'].forEach(function (v) {
         var o = document.createElement('option'); o.value = v;
         o.textContent = v === '' ? '默认' : v;
         selRe.appendChild(o);
@@ -291,24 +322,36 @@
       st.textContent = '测试超时（60 秒无响应），请检查 Base URL / Key / 模型名';
       restore();
     }, 60000);
-    var body = {
-      model: l.modelId,
-      messages: [{ role: 'user', content: '请只回复两个字：OK' }],
-      max_tokens: 256
-    };
+    var kind = providerKind(p);
+    var body = { model: l.modelId, messages: [{ role: 'user', content: '请只回复两个字：OK' }] };
+    if (kind === 'mimo') body.max_completion_tokens = 1024;
+    else body.max_tokens = 1024;
+    var lvl = (l.reasoning || '').trim();
+    if (lvl) {
+      if (kind === 'mimo') {
+        body.thinking = { type: 'enabled' };
+      } else if (kind === 'deepseek') {
+        body.thinking = { type: 'enabled' };
+        body.reasoning_effort = lvl;
+      } else {
+        body.reasoning_effort = lvl;
+      }
+    }
     llmReq(base + '/chat/completions', 'POST', JSON.stringify(body), p.apiKey).then(function (r) {
       clearTimeout(timer);
       if (!r || !r.ok) { st.className = 'status bad'; st.textContent = '测试失败：HTTP ' + (r && r.status) + '\n' + String((r && r.text) || '').slice(0, 400); restore(); return; }
       var j; try { j = JSON.parse(r.text); } catch (e) { st.className = 'status bad'; st.textContent = '返回非 JSON：' + String(r.text || '').slice(0, 200); restore(); return; }
       var msg = j && j.choices && j.choices[0] && j.choices[0].message;
-      var content = msg ? (msg.content || msg.reasoning_content || '') : '';
+      var content = msg ? (msg.content || '') : '';
+      var reasoning = msg ? (msg.reasoning_content || '') : '';
       var fin = j && j.choices && j.choices[0] && j.choices[0].finish_reason;
       if (String(content).trim()) {
         st.className = 'status ok';
         st.textContent = '测试通过 ✔ 返回：' + String(content).slice(0, 200);
       } else {
         st.className = 'status bad';
-        st.textContent = '测试失败：HTTP 200 但返回为空（finish_reason=' + fin + '）\n' + String(r.text || '').slice(0, 400);
+        st.textContent = '测试失败：HTTP 200 但 content 为空（finish_reason=' + fin +
+          '，reasoning=' + String(reasoning).length + '字）\n' + String(r.text || '').slice(0, 400);
       }
       restore();
     }).catch(function (e) {
@@ -350,9 +393,27 @@
     render();
   }
 
+  var pfKind = document.getElementById('pfKind');
+  var pfKindHint = document.getElementById('pfKindHint');
+  function syncKindDefaults() {
+    var k = pfKind.value;
+    var base = document.getElementById('pfBase');
+    if (k === 'mimo') {
+      base.value = 'https://api.xiaomimimo.com/v1';
+      pfKindHint.textContent = '小米 MiMo：使用 /chat/completions、max_completion_tokens 与 thinking；默认不发送思考参数，MiMo Chat 只区分开启/关闭。';
+    } else if (k === 'deepseek') {
+      base.value = 'https://api.deepseek.com';
+      pfKindHint.textContent = 'DeepSeek：使用 /chat/completions、max_tokens；思考参数仅在显式选择低/中/高时发送。';
+    } else {
+      if (/xiaomimimo|deepseek/i.test(base.value)) base.value = '';
+      pfKindHint.textContent = '自定义：严格按 OpenAI 兼容规范，只发送 model/messages/max_tokens；不传温度、top_p。';
+    }
+  }
+  pfKind.onchange = syncKindDefaults;
   document.getElementById('btnAddProvider').onclick = function () {
     document.getElementById('providerForm').classList.remove('hidden');
     document.getElementById('pfStatus').textContent = '';
+    syncKindDefaults();
   };
   document.getElementById('pfCancel').onclick = function () {
     document.getElementById('providerForm').classList.add('hidden');
@@ -376,7 +437,8 @@
       }
       return;
     }
-    var p = { id: 'p' + Date.now(), name: name || XL.normBase(base), baseUrl: XL.normBase(base), apiKey: key, models: [] };
+    var kind = document.getElementById('pfKind').value;
+    var p = { id: 'p' + Date.now(), kind: kind, name: name || XL.normBase(base), baseUrl: XL.normBase(base), apiKey: key, models: [] };
     cfg.providers.push(p);
     save();
     render();
