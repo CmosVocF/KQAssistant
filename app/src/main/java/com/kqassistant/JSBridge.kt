@@ -266,7 +266,7 @@ class JSBridge(
             val safe = (if (fileName.isBlank()) "xuanlun.xlsx" else fileName).replace(Regex("[\\\\/:*?\"<>|]"), "_")
             val f = java.io.File(dir, safe)
             f.writeBytes(bytes)
-            JSONObject().put("ok", true).put("path", f.absolutePath).toString()
+            JSONObject().put("ok", true).put("path", f.absolutePath).put("size", f.length()).toString()
         } catch (e: Exception) {
             JSONObject().put("ok", false).put("error", e.message ?: "").toString()
         }
@@ -283,7 +283,14 @@ class JSBridge(
                 JSONObject().put("ok", false).put("error", "文件不存在").toString()
             } else {
                 val mime = mimeForName(f.name)
-                val mediaUri = shareToDownloads(f, mime)
+                val reason = StringBuilder()
+                val activity = context as? android.app.Activity
+                val mediaUri = if (activity != null)
+                    com.workcam.maintenance.util.ShareExport.shareFromDownloads(
+                        activity, f, f.name, mime, reason
+                    )
+                else
+                    shareToDownloads(f, mime)
                 val uri = mediaUri ?: androidx.core.content.FileProvider.getUriForFile(
                     context, context.packageName + ".fileprovider", f
                 )
@@ -291,7 +298,8 @@ class JSBridge(
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         android.widget.Toast.makeText(
                             context,
-                            "已使用文件通道分享；若对方显示 0B，请检查存储权限或改用系统「文件」应用发送",
+                            "已使用文件通道分享；若对方显示 0B，请检查存储权限或改用系统「文件」应用发送" +
+                                (if (reason.isNotEmpty()) "（${com.workcam.maintenance.util.ShareExport.reasonText(reason)}）" else ""),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
@@ -308,6 +316,7 @@ class JSBridge(
                 if (mediaUri != null) f.delete()
                 JSONObject().put("ok", true)
                     .put("channel", if (mediaUri != null) "MediaStoreDownloads" else "FileProvider")
+                    .put("size", f.length())
                     .toString()
             }
         } catch (e: Exception) {

@@ -624,8 +624,10 @@
           var r = JSON.parse(HRBridge.xuanlunSaveXlsx(bufToB64(buf), exportName()));
           hideBusy();
           if (!r.ok) { alert('保存失败：' + (r.error || '')); return; }
+          if (!r.size || r.size <= 0) { alert('导出文件为空（0 字节），请重试'); return; }
           var s = JSON.parse(HRBridge.xuanlunShareFile(r.path));
           if (!s.ok) alert('已生成：' + r.path + '\n分享失败：' + (s.error || ''));
+          else if (s.channel === 'FileProvider') alert('已用文件通道分享；若对方显示 0B，请改用系统「文件」应用发送');
         }).catch(function (e) {
           hideBusy();
           alert('导出失败：' + (e && e.message ? e.message : e));
