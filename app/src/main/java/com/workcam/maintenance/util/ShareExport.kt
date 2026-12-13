@@ -71,77 +71,11 @@ object ShareExport {
     fun shareFromDownloads(
         activity: Activity, file: File, displayName: String, mime: String, failReason: StringBuilder? = null
     ): Uri? {
-        // 替换式导出：只删 Download 里与我们**完全同名**的旧条目（=同一张表同一天的上一版），
-        // 不做任何前缀/相似名批量删除，用户其它文件绝不触碰。
-        purgeSameName(activity, displayName)
+        // 同名文件原地覆盖；不存在才新建。绝不删除任何其它文件。
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             copyViaMediaStoreDownloads(activity, file, displayName, mime)
         else
             copyViaPublicDownloads(activity, file, displayName, mime, failReason)
-    }
-
-    // ---------- 替换式导出：删除完全同名旧条目 ----------
-
-    /**
-     * 导出前删除 Download 里**文件名一字不差完全相同**的旧条目（=同一作业同一设备同一天导出的上一版），
-     * 用本次新生成的覆盖。不做前缀匹配、不做正则、不处理相似名——名字差一个字符都不删，
-     * 用户 Download 里的其它文件绝不触碰。
-     *  - Q+：Downloads 集合本身限定 Download 区域，DISPLAY_NAME = ? 精确匹配删除；
-     *  - pre-Q：先按精确路径找 Download 下的同名文件，存在才删对应 MediaStore.Files 行（_data 精确路径）+ 删磁盘文件。
-     */
-    @SuppressLint("InlinedApi", "MissingPermission")
-    private fun purgeSameName(activity: Activity, displayName: String) {
-        try {
-            val cr = activity.contentResolver
-            val dot = displayName.lastIndexOf('.')
-            val base = if (dot > 0) displayName.substring(0, dot) else displayName
-            val ext = if (dot > 0) displayName.substring(dot) else ""
-            val variant = Regex("^" + Regex.escape(base) + " \\(\\d+\\)" + Regex.escape(ext) + "$")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val n = cr.delete(
-                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                    "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(displayName)
-                )
-                if (n > 0) Log.i(TAG, "purgeSameName(Q+) 替换同名旧版：$displayName（$n 条）")
-                // 部分系统/OEM 会把旧文件保留成 "xxx (1).xlsx"；一并清掉我们自己的历史副本
-                try {
-                    cr.query(
-                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                        arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
-                        "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?", arrayOf("$base (%"), null
-                    )?.use { cur ->
-                        while (cur.moveToNext()) {
-                            val name = cur.getString(1) ?: continue
-                            if (!variant.matches(name)) continue
-                            val id = cur.getLong(0)
-                            cr.delete(
-                                ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id),
-                                null, null
-                            )
-                        }
-                    }
-                } catch (t: Throwable) {
-                    Log.w(TAG, "purgeSameName(Q+) 清历史副本失败", t)
-                }
-            } else {
-                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                dir.listFiles()?.forEach { f ->
-                    if (f.isFile && (f.name == displayName || variant.matches(f.name))) {
-                        try {
-                            cr.delete(
-                                MediaStore.Files.getContentUri("external"),
-                                "${MediaStore.MediaColumns.DATA} = ?", arrayOf(f.absolutePath)
-                            )
-                        } catch (t: Throwable) {
-                            Log.w(TAG, "purgeSameName(pre-Q) 删登记行失败：${f.name}", t)
-                        }
-                        if (f.delete()) Log.i(TAG, "purgeSameName(pre-Q) 替换同名旧版：${f.name}")
-                    }
-                }
-            }
-        } catch (t: Throwable) {
-            Log.w(TAG, "purgeSameName 异常（不影响本次导出）", t)
-        }
     }
 
     /** 记录失败原因短语（去重覆盖，取最后一次），并截断到 60 字符供 toast 使用。 */
@@ -161,6 +95,42 @@ object ShareExport {
 
     private fun copyViaMediaStoreDownloads(activity: Activity, file: File, displayName: String, mime: String): Uri? {
         val cr = activity.contentResolver
+        // 先找完全同名的 Download 条目：存在就原地覆盖，避免生成 "(1)"，也不删除其它文件
+        val existing = cr.query(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.MediaColumns._ID),
+            "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(displayName), null
+        )?.use { cur -> if (cur.moveToFirst()) cur.getLong(0) else null }
+        if (existing != null) {
+            val uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, existing)
+            return try {
+                val pending = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 1) }
+                cr.update(uri, pending, null, null)
+                val os = cr.openOutputStream(uri, "rwt") ?: return null
+                try {
+                    copyStream(FileInputStream(file), os)
+                    os.flush()
+                } finally {
+                    try { os.close() } catch (ignored: Throwable) { }
+                }
+                val done = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    put(MediaStore.MediaColumns.SIZE, file.length())
+                    put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                }
+                cr.update(uri, done, null, null)
+                Log.i(TAG, "API29+ 覆盖同名 Download uri=$uri name=$displayName size=${file.length()}")
+                uri
+            } catch (t: Throwable) {
+                Log.w(TAG, "覆盖同名 Download 失败（不新建、不删除）uri=$uri", t)
+                try {
+                    cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                } catch (ignored: Throwable) { }
+                null
+            }
+        }
+
         var uri: Uri? = null
         try {
             val values = ContentValues().apply {
@@ -221,25 +191,13 @@ object ShareExport {
         try {
             val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             dir.mkdirs()
-            // 同名不覆盖：追加 " (n)" 序号
-            var target = File(dir, displayName)
-            if (target.exists()) {
-                val dot = displayName.lastIndexOf('.')
-                val base = if (dot > 0) displayName.substring(0, dot) else displayName
-                val ext = if (dot > 0) displayName.substring(dot) else ""
-                var n = 1
-                while (target.exists()) {
-                    target = File(dir, "$base ($n)$ext")
-                    n++
-                }
-            }
-            // 直写字节（8KB 流式）。拷贝失败都不删已写好的文件，用户可手动选它发
+            // 同名直接覆盖，不再追加 " (n)"，也不删除其它文件
+            val target = File(dir, displayName)
             FileOutputStream(target).use { out -> copyStream(FileInputStream(file), out) }
             val path = target.absolutePath
             Log.i(TAG, "API<29 已写入公共下载目录 path=$path size=${target.length()}")
 
-            // 主登记方式：pre-Q 支持带 _data 的同步插入，登记当场完成，不等任何回调。
-            // （IS_DIRTY 列 API 29 才有，pre-Q 分支不写，避免插入未知列失败。）
+            // 主登记方式：pre-Q 支持带 _data 的同步插入/更新，登记当场完成，不等任何回调。
             try {
                 val nowSec = System.currentTimeMillis() / 1000
                 val values = ContentValues().apply {
@@ -249,6 +207,19 @@ object ShareExport {
                     put(MediaStore.MediaColumns.SIZE, target.length())
                     put(MediaStore.MediaColumns.DATE_ADDED, nowSec)
                     put(MediaStore.MediaColumns.DATE_MODIFIED, nowSec)
+                }
+                // 同路径已有登记行则更新，不新增重复行
+                val existingId = cr.query(
+                    MediaStore.Files.getContentUri("external"),
+                    arrayOf(MediaStore.MediaColumns._ID),
+                    "${MediaStore.MediaColumns.DATA} = ?", arrayOf(path), null
+                )?.use { cur -> if (cur.moveToFirst()) cur.getLong(0) else null }
+                if (existingId != null) {
+                    val existingUri = ContentUris.withAppendedId(
+                        MediaStore.Files.getContentUri("external"), existingId
+                    )
+                    cr.update(existingUri, values, null, null)
+                    return existingUri
                 }
                 val inserted = cr.insert(MediaStore.Files.getContentUri("external"), values)
                 if (inserted != null) {
