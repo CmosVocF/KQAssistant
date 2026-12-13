@@ -22,6 +22,11 @@ class JSBridge(
     private val prefs: SharedPreferences =
         context.getSharedPreferences("kqassistant_config", Context.MODE_PRIVATE)
 
+    /** 隐藏功能本次进程的校验结果：未校验前一律视为关闭，避免启动闪现。 */
+    @Volatile private var hiddenChecked = false
+    @Volatile private var hiddenValue = false
+    @Volatile private var hiddenChecking = false
+
     /** 本地引导页/本地功能页。 */
     private fun localAllowed(): Boolean =
         (currentPageUrl?.invoke() ?: "").startsWith("file:///android_asset/")
@@ -446,18 +451,31 @@ class JSBridge(
     @JavascriptInterface
     fun isHiddenEnabled(): Boolean {
         if (!localAllowed()) return false
-        return prefs.getBoolean("hidden_enabled", false)
+        return hiddenChecked && hiddenValue && prefs.getBoolean("hidden_enabled", false)
     }
 
-    /** 启动/回到引导页时调用：只要本地曾开启过就重新校验。
-     *  网络失败、超时、404、enabled=false 都按“未通过”处理并关闭隐藏功能；
-     *  需要用户重新添加 csdt 激活，不再沿用上次状态。 */
+    /** 启动/回到引导页时调用：每个进程只请求一次 kq_config。
+     *  未校验完成前返回 false；失败/断网/404/enabled=false 都关闭；切换页面不再重复联网。 */
     @JavascriptInterface
     fun refreshHidden() {
         if (!localAllowed()) return
-        if (!prefs.getBoolean("hidden_enabled", false)) return
+        if (hiddenChecked) {
+            onHiddenResult?.invoke(hiddenValue)
+            return
+        }
+        if (hiddenChecking) return
+        if (!prefs.getBoolean("hidden_enabled", false)) {
+            hiddenChecked = true
+            hiddenValue = false
+            onHiddenResult?.invoke(false)
+            return
+        }
+        hiddenChecking = true
         Thread {
             val on = checkHiddenConfig() == true
+            hiddenValue = on
+            hiddenChecked = true
+            hiddenChecking = false
             prefs.edit().putBoolean("hidden_enabled", on).apply()
             onHiddenResult?.invoke(on)
         }.start()
@@ -469,6 +487,8 @@ class JSBridge(
         if (!localAllowed()) return
         Thread {
             val on = checkHiddenConfig() == true
+            hiddenValue = on
+            hiddenChecked = true
             prefs.edit().putBoolean("hidden_enabled", on).apply()
             onActivateHidden?.invoke(on, if (on) "校验通过，隐藏功能已开启" else "校验失败：配置未开启或无法访问，隐藏功能已关闭")
         }.start()
@@ -478,6 +498,8 @@ class JSBridge(
     @JavascriptInterface
     fun clearHidden(): Boolean {
         if (!localAllowed()) return false
+        hiddenChecked = true
+        hiddenValue = false
         prefs.edit().putBoolean("hidden_enabled", false).apply()
         return true
     }

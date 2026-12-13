@@ -599,12 +599,24 @@
     if (!d) { var t = new Date(); d = t.getFullYear() + '年' + (t.getMonth() + 1) + '月' + t.getDate() + '日'; }
     return String(parseInt(job.line, 10)) + '号线轮对数据尺寸统计表' + job.car + '车' + d + '.xlsx';
   }
+  var excelLoading = false;
+  var excelWaiters = [];
   function withExcelJs(cb) {
     if (window.ExcelJS) { cb(); return; }
+    excelWaiters.push(cb);
+    if (excelLoading) return;
+    excelLoading = true;
     var s = document.createElement('script');
     s.src = 'exceljs.min.js';
-    s.onload = function () { cb(); };
-    s.onerror = function () { hideBusy(); alert('ExcelJS 加载失败，无法导出'); };
+    s.onload = function () {
+      excelLoading = false;
+      var q = excelWaiters; excelWaiters = [];
+      q.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
+    };
+    s.onerror = function () {
+      excelLoading = false; excelWaiters = [];
+      hideBusy(); alert('ExcelJS 加载失败，无法导出');
+    };
     document.head.appendChild(s);
   }
   document.getElementById('btnExport').onclick = function () {
@@ -661,6 +673,10 @@
 
   render();
   applyNativeQueue();
+
+  setTimeout(function () {
+    try { withExcelJs(function () { /* 预加载，导出时直接可用 */ }); } catch (e) { /* ignore */ }
+  }, 800);
 
   // 预览用：?tasks=1 时自动打开任务浮窗
   if (/[?&]tasks=1/.test(location.search)) {

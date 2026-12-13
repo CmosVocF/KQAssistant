@@ -93,27 +93,51 @@ object ShareExport {
     private fun purgeSameName(activity: Activity, displayName: String) {
         try {
             val cr = activity.contentResolver
+            val dot = displayName.lastIndexOf('.')
+            val base = if (dot > 0) displayName.substring(0, dot) else displayName
+            val ext = if (dot > 0) displayName.substring(dot) else ""
+            val variant = Regex("^" + Regex.escape(base) + " \\(\\d+\\)" + Regex.escape(ext) + "$")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val n = cr.delete(
                     MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                     "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(displayName)
                 )
                 if (n > 0) Log.i(TAG, "purgeSameName(Q+) 替换同名旧版：$displayName（$n 条）")
-            } else {
-                val f = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                    displayName
-                )
-                if (!f.isFile) return // Download 里没有同名文件 → 什么都不删
+                // 部分系统/OEM 会把旧文件保留成 "xxx (1).xlsx"；一并清掉我们自己的历史副本
                 try {
-                    cr.delete(
-                        MediaStore.Files.getContentUri("external"),
-                        "${MediaStore.MediaColumns.DATA} = ?", arrayOf(f.absolutePath)
-                    )
+                    cr.query(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                        "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?", arrayOf("$base (%"), null
+                    )?.use { cur ->
+                        while (cur.moveToNext()) {
+                            val name = cur.getString(1) ?: continue
+                            if (!variant.matches(name)) continue
+                            val id = cur.getLong(0)
+                            cr.delete(
+                                ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id),
+                                null, null
+                            )
+                        }
+                    }
                 } catch (t: Throwable) {
-                    Log.w(TAG, "purgeSameName(pre-Q) 删登记行失败：$displayName", t)
+                    Log.w(TAG, "purgeSameName(Q+) 清历史副本失败", t)
                 }
-                if (f.delete()) Log.i(TAG, "purgeSameName(pre-Q) 替换同名旧版：$displayName")
+            } else {
+                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                dir.listFiles()?.forEach { f ->
+                    if (f.isFile && (f.name == displayName || variant.matches(f.name))) {
+                        try {
+                            cr.delete(
+                                MediaStore.Files.getContentUri("external"),
+                                "${MediaStore.MediaColumns.DATA} = ?", arrayOf(f.absolutePath)
+                            )
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "purgeSameName(pre-Q) 删登记行失败：${f.name}", t)
+                        }
+                        if (f.delete()) Log.i(TAG, "purgeSameName(pre-Q) 替换同名旧版：${f.name}")
+                    }
+                }
             }
         } catch (t: Throwable) {
             Log.w(TAG, "purgeSameName 异常（不影响本次导出）", t)

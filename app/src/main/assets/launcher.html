@@ -133,12 +133,17 @@
       applyHidden(false);
       try { if (window.HRBridge && HRBridge.refreshHidden) HRBridge.refreshHidden(); } catch (e) { /* ignore */ }
     }
+    function syncHidden() {
+      // 本次进程已校验过时，refreshHidden 只回放结果，不再联网
+      try { if (window.HRBridge && HRBridge.refreshHidden) HRBridge.refreshHidden(); } catch (e) { /* ignore */ }
+    }
     window.__hiddenChanged = applyHidden;
     reverifyHidden();
-    window.addEventListener('pageshow', reverifyHidden);
+    window.addEventListener('load', syncHidden);
+    window.addEventListener('pageshow', syncHidden);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState !== 'visible') return;
-      reverifyHidden();
+      syncHidden();
     });
   })();
   </script>
