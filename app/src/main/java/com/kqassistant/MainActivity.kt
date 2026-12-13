@@ -515,8 +515,9 @@ JSON 格式：
 
     private fun inferProviderKind(p: org.json.JSONObject): String {
         val explicit = p.optString("kind").trim().lowercase()
-        if (explicit == "mimo" || explicit == "deepseek" || explicit == "custom") return explicit
+        if (explicit == "mimo" || explicit == "deepseek") return explicit
         val base = p.optString("baseUrl").lowercase()
+        // 即使配置里误存为 custom，官方域名也走官方适配器
         return when {
             base.contains("xiaomimimo.com") -> "mimo"
             base.contains("deepseek.com") -> "deepseek"

@@ -119,8 +119,9 @@
 
   function providerKind(p) {
     var k = p && p.kind;
-    if (k === 'mimo' || k === 'deepseek' || k === 'custom') return k;
     var u = String((p && p.baseUrl) || '').toLowerCase();
+    if (k === 'mimo' || k === 'deepseek') return k;
+    // 即使误选“自定义”，官方域名也自动套用官方适配器
     if (u.indexOf('xiaomimimo.com') >= 0) return 'mimo';
     if (u.indexOf('deepseek.com') >= 0) return 'deepseek';
     return 'custom';
@@ -438,6 +439,10 @@
       return;
     }
     var kind = document.getElementById('pfKind').value;
+    if (kind === 'custom') {
+      if (/xiaomimimo\.com/i.test(base)) kind = 'mimo';
+      else if (/deepseek\.com/i.test(base)) kind = 'deepseek';
+    }
     var p = { id: 'p' + Date.now(), kind: kind, name: name || XL.normBase(base), baseUrl: XL.normBase(base), apiKey: key, models: [] };
     cfg.providers.push(p);
     save();
