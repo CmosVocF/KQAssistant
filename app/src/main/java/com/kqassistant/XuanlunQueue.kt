@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 /**
  * 镟轮识别队列：原生单线程 FIFO，持久化到 SharedPreferences。
@@ -15,6 +17,7 @@ object XuanlunQueue {
     private const val KEY_TASKS = "tasks"
     private const val KEY_PAUSED = "paused"
     private const val KEY_PAUSED_MSG = "paused_msg"
+    private const val MAX_TASK_MS = 210_000L
 
     private data class Task(
         val jobId: String,
@@ -24,7 +27,8 @@ object XuanlunQueue {
         var status: String = "queued",
         var error: String = "",
         var data: String = "",
-        var model: String = ""
+        var model: String = "",
+        var startedAt: Long = 0L
     )
 
     private lateinit var app: Context
@@ -37,6 +41,9 @@ object XuanlunQueue {
     private var pausedMsg = ""
     private var running: Task? = null
     private val exec = Executors.newSingleThreadExecutor()
+    private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "xuanlun-queue-watchdog").apply { isDaemon = true }
+    }
 
     fun init(context: Context, processor: (String) -> JSONObject, onUpdate: (String) -> Unit) {
         synchronized(lock) {
@@ -61,6 +68,8 @@ object XuanlunQueue {
             }
             running = null
             if (changed) saveLocked()
+            // 看门狗每 5 秒检查一次：HTTP 上行卡死时也不能永远 pending
+            watchdog.scheduleWithFixedDelay({ checkTimeout() }, 5, 5, TimeUnit.SECONDS)
             notifyLocked()
             startNextLocked()
         }
@@ -134,6 +143,7 @@ object XuanlunQueue {
         running = t
         t.status = "pending"
         t.error = ""
+        t.startedAt = System.currentTimeMillis()
         saveLocked()
         notifyLocked()
         val req = JSONObject()
@@ -152,9 +162,12 @@ object XuanlunQueue {
     }
 
     private fun finishLocked(t: Task, res: JSONObject) {
+        // 看门狗已判定超时/任务已被替换：迟到结果直接丢弃，不能覆盖新状态
+        if (running !== t) return
         // 任务可能已被删除（删除作业），直接丢弃结果
         if (!tasks.contains(t)) {
             running = null
+            t.startedAt = 0L
             saveLocked()
             notifyLocked()
             startNextLocked()
@@ -173,10 +186,31 @@ object XuanlunQueue {
             paused = true
             pausedMsg = t.error
         }
+        t.startedAt = 0L
         running = null
         saveLocked()
         notifyLocked()
         if (!paused) startNextLocked()
+    }
+
+    /** 任务级兜底：即使 HTTP 写/读永远不返回，也不能让整个队列一直卡在“识别中”。 */
+    private fun checkTimeout() {
+        synchronized(lock) {
+            val t = running ?: return
+            if (t.startedAt <= 0L) return
+            val elapsed = System.currentTimeMillis() - t.startedAt
+            if (elapsed <= MAX_TASK_MS) return
+            t.status = "fail"
+            t.error = "识别超时（" + (elapsed / 1000) + " 秒无结果，可能是图片上传或模型响应卡住），请检查网络后重试"
+            t.data = ""
+            t.model = ""
+            t.startedAt = 0L
+            running = null
+            paused = true
+            pausedMsg = t.error
+            saveLocked()
+            notifyLocked()
+        }
     }
 
     private fun snapshotLocked(): JSONObject {

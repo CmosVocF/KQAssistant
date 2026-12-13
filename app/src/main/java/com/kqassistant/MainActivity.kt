@@ -476,7 +476,9 @@ JSON 格式：
                             // 空内容/限流/服务端 5xx/超时：同一模型重试一次，避免偶发空响应直接判失败
                             val retryable = msg.contains("返回空内容") ||
                                 msg.contains("HTTP 429") || msg.contains("HTTP 5") ||
-                                msg.contains("超时") || msg.contains("timed out")
+                                msg.contains("超时") || msg.contains("timeout", true) ||
+                                msg.contains("Socket", true) || msg.contains("Connection", true) ||
+                                msg.contains("timed out")
                             if (retryable && attemptNo < 2 &&
                                 System.currentTimeMillis() - started < 170_000
                             ) {
@@ -490,7 +492,9 @@ JSON 格式：
                 if (System.currentTimeMillis() - started > 180_000) break
             }
             out.put("ok", false).put("error", lastError +
-                "\n请检查模型设置（当前/备选模型、Base URL、API Key）")
+                "\n图片 " + (file.length() / 1024) + "KB，耗时 " +
+                ((System.currentTimeMillis() - started) / 1000) + " 秒" +
+                "\n请检查网络/模型设置（当前/备选模型、Base URL、API Key）")
         } catch (t: Throwable) {
             try {
                 out.put("ok", false).put("error", "识别异常：" + (t.message ?: t.javaClass.simpleName))
@@ -562,13 +566,42 @@ JSON 格式：
         conn.setRequestProperty("Accept", "application/json")
         if (apiKey.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer " + apiKey.trim())
         conn.doOutput = true
-        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        val code = conn.responseCode
-        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-        val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-        conn.disconnect()
-        if (code !in 200..299) throw IllegalStateException("HTTP " + code + "：" + text.take(300))
-        return org.json.JSONObject(text)
+
+        // HttpURLConnection 没有写超时：图片 base64 上行卡住时会一直阻塞在 outputStream.write。
+        // 用看门狗在 90 秒后主动断开连接，保证队列不会无限“识别中”。
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val fired = java.util.concurrent.atomic.AtomicBoolean(false)
+        val watchdog = Thread {
+            try {
+                Thread.sleep(90_000)
+            } catch (e: InterruptedException) {
+                return@Thread
+            }
+            if (finished.compareAndSet(false, true)) {
+                fired.set(true)
+                try { conn.disconnect() } catch (e: Exception) { /* ignore */ }
+            }
+        }
+        watchdog.isDaemon = true
+        watchdog.start()
+
+        try {
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) throw IllegalStateException("HTTP " + code + "：" + text.take(300))
+            return org.json.JSONObject(text)
+        } catch (t: Throwable) {
+            if (fired.get()) {
+                throw IllegalStateException("请求超时（90 秒未完成，可能是图片上传/网络卡住）", t)
+            }
+            throw t
+        } finally {
+            finished.set(true)
+            watchdog.interrupt()
+            try { conn.disconnect() } catch (e: Exception) { /* ignore */ }
+        }
     }
 
     private fun parseJsonLoose(text: String): org.json.JSONObject {
